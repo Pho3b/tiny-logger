@@ -59,7 +59,7 @@ func TestPrinter_PrintLog_FileOutput_NilFile_WritesErrorToStderr(t *testing.T) {
 		p.PrintLog(s.FileOutput, buf, nil)
 	})
 
-	assert.Contains(t, output, "tiny-logger-err: given out file is nil")
+	assert.Contains(t, output, "tiny-logger-err: given output is nil")
 }
 
 func TestPrinter_PrintLog_WriteError_LogsToStderr(t *testing.T) {

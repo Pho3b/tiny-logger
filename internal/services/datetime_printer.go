@@ -28,13 +28,18 @@ var (
 
 type DateTimePrinter struct {
 	timeNow     func() time.Time
+	startOnce   sync.Once
 	cachedDates [3]atomic.Value
 	cachedTimes [3]atomic.Value
 	currentUnix atomic.Value
 }
 
-// RetrieveDateTime now accepts the desired format
+// RetrieveDateTime returns the cached date and time strings in the requested format, or the
+// unix timestamp when fmt is UnixTimestamp. The background refresher is started lazily on the
+// first call, so loggers that never enable date/time never pay for it.
 func (d *DateTimePrinter) RetrieveDateTime(fmt s.DateTimeFormat, addDate, addTime bool) (string, string, string) {
+	d.startOnce.Do(d.start)
+
 	if fmt == s.UnixTimestamp {
 		return "", "", d.currentUnix.Load().(string)
 	}
@@ -52,9 +57,9 @@ func (d *DateTimePrinter) RetrieveDateTime(fmt s.DateTimeFormat, addDate, addTim
 	return dateRes, timeRes, ""
 }
 
-// init initializes the current timestamp and cached formatted strings,
-// then starts background goroutines to keep them updated.
-func (d *DateTimePrinter) init() {
+// start initializes the current timestamp and cached formatted strings and starts the background
+// goroutine that keeps them updated. It is invoked through startOnce, so it runs at most once.
+func (d *DateTimePrinter) start() {
 	now := d.timeNow()
 	d.currentUnix.Store(strconv.FormatInt(now.Unix(), 10))
 
@@ -100,12 +105,12 @@ func (d *DateTimePrinter) loopUpdateDateTime() {
 	}
 }
 
-// GetDateTimePrinter returns the singleton instance.
+// GetDateTimePrinter returns the singleton instance. The instance is inert (no goroutine, no
+// cached values) until the first RetrieveDateTime call.
 func GetDateTimePrinter() *DateTimePrinter {
 	dateTimePrinterOnce.Do(
 		func() {
 			dateTimePrinterInstance = &DateTimePrinter{timeNow: time.Now}
-			dateTimePrinterInstance.init()
 		},
 	)
 

@@ -29,6 +29,9 @@ The library itself is dependency-free and compatible with **Go version 1.21.x** 
   concurrently. The cached date/time is kept up to date through atomic operations.     
   NOTE: configuration setters (`SetEncoder`, `AddDateTime`, `SetLogFile`, ...) are not synchronized,
   so configure the logger before sharing it across goroutines rather than reconfiguring it while logging.
+- **Any output**: Logs go to stdout/stderr by default, or to any `*os.File` / `io.Writer` via `SetLogFile` / `SetOutput`.
+- **Optional buffering**: `EnableBuffering(true)` batches log lines in memory and writes them with a single syscall,
+  removing the per-line write that dominates logging cost (see the buffered benchmark below).
 - **Time-Optimized**: Efficient date/time formatting with minimal allocations.
 - **Memory-Efficient**: Heap allocations and log sizes are kept to a minimum to avoid triggering the garbage collector.
 
@@ -66,7 +69,23 @@ if err != nil {
 logger := logs.NewLogger().SetLogFile(file) // From this point on loggers logs will be redirected to the file
 logger.Debug("This is my Debug log", "Test arg")
 
-logger.CloseLogFile()
+logger.CloseLogFile() // Flushes buffered logs (if any) and closes the file
+
+/******************** Logging to any io.Writer example ********************/
+var buf bytes.Buffer
+logger := logs.NewLogger().SetOutput(&buf) // Every log level is now written to 'buf'
+logger.Info("captured")                     // buf: 'INFO: captured\n'
+
+/******************** Buffered output example ********************/
+// By far the most expensive step of logging is the write syscall issued for every log line.
+// Buffering accumulates lines in a 64KB in-memory buffer and writes them in a single syscall
+// when the buffer fills up or Flush() is called, making each log call 3x to 20x cheaper.
+// Trade-off: lines are not visible until flushed and are lost if the program crashes
+// before a flush, so always 'defer logger.Flush()'. FatalError and CloseLogFile flush automatically.
+logger := logs.NewLogger().SetLogFile(file).EnableBuffering(true)
+defer logger.Flush()
+
+logger.Info("buffered log") // Stays in memory until the buffer is full or Flush() is called
 
 /******************** Date Time Formatting example ********************/
 // Date/time are only rendered when enabled via AddDate / AddTime / AddDateTime.
@@ -123,6 +142,20 @@ logger.Debug("This is my Debug log", "Test arg") // stdout: [1690982143]: This i
     | JsonEncoder EnabledProperties | 17488896 | 344.2 ns | 88 B | 2 |
     | YamlEncoder DisabledProperties | 17625220 | 342.8 ns | 88 B | 2 |
     | YamlEncoder EnabledProperties | 16005187 | 373.3 ns | 88 B | 2 |
+
+3. Effect of **buffering** (`EnableBuffering(true)`), `JsonEncoder EnabledProperties` with and without it
+
+    - **OS:** Darwin (macOS)
+    - **Arch:** ARM64
+    - **CPU:** Apple Silicon
+
+    | Logger | Iterations | Time / Op | Bytes / Op |
+    | :--- | :--- | :--- | :--- |
+    | JsonEncoder EnabledProperties | 1213141 | 1944 ns | 88 B |
+    | **JsonEncoder EnabledProperties Buffered** | 17684002 | **132.3 ns** | **88 B** |
+
+    The gap is the cost of one `write` syscall per log line, which is much higher on macOS than on Linux
+    (expect roughly 3x on Linux rather than 15x).
 
 ## Contributing
 

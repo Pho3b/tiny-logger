@@ -1,7 +1,7 @@
 package shared
 
 import (
-	"os"
+	"io"
 
 	"github.com/Pho3b/tiny-logger/logs/colors"
 	"github.com/Pho3b/tiny-logger/logs/log_level"
@@ -22,7 +22,7 @@ type LoggerConfigsInterface interface {
 	GetLogLvlName() log_level.LogLvlName
 	GetLogLvlIntValue() int8
 	GetEncoderType() EncoderType
-	GetLogFile() *os.File
+	GetOutput() io.Writer
 	GetDateTimeFormat() DateTimeFormat
 }
 

@@ -15,7 +15,6 @@ func TestDateTimePrinter_PrintDateTime(t *testing.T) {
 			return time.Date(2023, time.November, 1, 15, 30, 45, 0, time.UTC)
 		},
 	}
-	dateTimePrinter.init()
 
 	t.Run("Return both date and time", func(t *testing.T) {
 		dateRes, timeRes, unixTs := dateTimePrinter.RetrieveDateTime(shared.IT, true, true)
@@ -58,7 +57,6 @@ func TestDateTimePrinter_Formats(t *testing.T) {
 			return fixedFutureTime
 		},
 	}
-	dateTimePrinter.init()
 
 	tests := []struct {
 		name         string
@@ -120,7 +118,6 @@ func TestDateTimePrinter_UnixTimestamp(t *testing.T) {
 			return fixedFutureTime
 		},
 	}
-	dateTimePrinter.init()
 
 	t.Run("Return unix timestamp combined", func(t *testing.T) {
 		dateRes, timeRes, dateTimeRes := dateTimePrinter.RetrieveDateTime(shared.UnixTimestamp, true, true)
@@ -164,4 +161,20 @@ func TestDateTimePrinter_FullSecondUpdate(t *testing.T) {
 		assert.NotEqual(t, prevTime, currTime,
 			"The current %s time should have changed from previous time", currTime, prevTime)
 	})
+}
+
+func TestDateTimePrinter_StartsLazilyOnFirstRetrieve(t *testing.T) {
+	fixedFutureTime := time.Date(2099, time.November, 1, 15, 30, 45, 0, time.UTC)
+	dateTimePrinter := &DateTimePrinter{timeNow: func() time.Time { return fixedFutureTime }}
+
+	assert.Nil(t, dateTimePrinter.cachedTimes[shared.IT].Load(), "nothing is cached before the first use")
+	assert.Nil(t, dateTimePrinter.currentUnix.Load())
+
+	_, timeRes, _ := dateTimePrinter.RetrieveDateTime(shared.IT, false, true)
+	assert.Equal(t, "15:30:45", timeRes)
+	assert.NotNil(t, dateTimePrinter.currentUnix.Load())
+
+	// Further calls must not re-initialize (no second goroutine).
+	_, timeRes, _ = dateTimePrinter.RetrieveDateTime(shared.IT, false, true)
+	assert.Equal(t, "15:30:45", timeRes)
 }

@@ -3,16 +3,17 @@ package encoders
 import (
 	"bytes"
 	"errors"
-	"sync"
 	"testing"
 
 	"github.com/Pho3b/tiny-logger/internal/services"
+	"github.com/Pho3b/tiny-logger/logs/colors"
 	s "github.com/Pho3b/tiny-logger/shared"
+	"github.com/Pho3b/tiny-logger/test"
 	"github.com/stretchr/testify/assert"
 )
 
 func TestBuildMsg(t *testing.T) {
-	encoder := newBaseEncoder()
+	encoder := newBaseEncoder("", services.NewPrinter(), nil)
 
 	// Test with multiple arguments
 	result := encoder.castToString("This")
@@ -54,7 +55,7 @@ func TestBuildMsg(t *testing.T) {
 }
 
 func TestBuildMsgWithCastAndConcatenateInto(t *testing.T) {
-	encoder := newBaseEncoder()
+	encoder := newBaseEncoder("", services.NewPrinter(), nil)
 	buf := &bytes.Buffer{}
 
 	// Test with multiple arguments
@@ -98,18 +99,19 @@ func TestBaseEncoder_GetType(t *testing.T) {
 	yamlEncoder := NewYAMLEncoder(services.NewPrinter(), services.NewYamlMarshaler(), services.GetDateTimePrinter())
 	assert.Equal(t, s.YamlEncoderType, yamlEncoder.GetType())
 
-	baseEncoder := newBaseEncoder()
+	baseEncoder := newBaseEncoder("", services.NewPrinter(), nil)
 	assert.Equal(t, s.EncoderType(""), baseEncoder.GetType())
 }
 
-// newBaseEncoder initializes and returns a new baseEncoder instance with initialized bufferSyncPool.
-func newBaseEncoder() *baseEncoder {
-	encoder := &baseEncoder{}
-	encoder.bufferSyncPool = sync.Pool{
-		New: func() any {
-			return new(bytes.Buffer)
-		},
-	}
+func TestBaseEncoder_Color_NoArgsPrintsNothing(t *testing.T) {
+	logger := &test.LoggerConfigMock{}
 
-	return encoder
+	for _, encoder := range []s.EncoderInterface{
+		NewDefaultEncoder(services.NewPrinter(), services.GetDateTimePrinter()),
+		NewJSONEncoder(services.NewPrinter(), services.NewJsonMarshaler(), services.GetDateTimePrinter()),
+		NewYAMLEncoder(services.NewPrinter(), services.NewYamlMarshaler(), services.GetDateTimePrinter()),
+	} {
+		output := test.CaptureOutput(func() { encoder.Color(logger, colors.Red) })
+		assert.Empty(t, output)
+	}
 }

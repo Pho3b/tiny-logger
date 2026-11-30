@@ -2,6 +2,7 @@ package services
 
 import (
 	"bytes"
+	"io"
 	"os"
 
 	c "github.com/Pho3b/tiny-logger/logs/colors"
@@ -13,8 +14,9 @@ type Printer struct {
 }
 
 // PrintLog prints the given msgBuffer to the given outputType (stdout or stderr).
-// If 'file' is not nil AND (outType == FileOutput), the message is written to the file.
-func (p *Printer) PrintLog(outType s.OutputType, msgBuffer *bytes.Buffer, file *os.File) {
+// If outType == FileOutput, the message is written to the given 'out' writer
+// (a log file or any io.Writer configured on the logger).
+func (p *Printer) PrintLog(outType s.OutputType, msgBuffer *bytes.Buffer, out io.Writer) {
 	var err error
 
 	switch outType {
@@ -23,12 +25,12 @@ func (p *Printer) PrintLog(outType s.OutputType, msgBuffer *bytes.Buffer, file *
 	case s.StdErrOutput:
 		_, err = os.Stderr.Write(msgBuffer.Bytes())
 	case s.FileOutput:
-		if file == nil {
-			_, _ = os.Stderr.Write([]byte("tiny-logger-err: given out file is nil"))
+		if out == nil {
+			_, _ = os.Stderr.Write([]byte("tiny-logger-err: given output is nil"))
 			return
 		}
 
-		_, err = file.Write(msgBuffer.Bytes())
+		_, err = out.Write(msgBuffer.Bytes())
 	}
 
 	if err != nil {

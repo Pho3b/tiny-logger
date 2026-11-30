@@ -82,3 +82,36 @@ func BenchmarkYamlEncoderAllPropertiesEnabled(b *testing.B) {
 		logger.Debug("YAML encoder", "all-properties-enabled", true, "id", i)
 	}
 }
+
+func BenchmarkJsonEncoderAllPropertiesEnabledBuffered(b *testing.B) {
+	b.ReportAllocs()
+
+	logger := logs.NewLogger().
+		SetEncoder(shared.JsonEncoderType).
+		ShowLogLevel(true).
+		AddDateTime(true).
+		SetLogFile(initDevNullFile()).
+		EnableBuffering(true)
+	defer logger.Flush()
+
+	for i := 0; i < b.N; i++ {
+		logger.Debug("JSON encoder", "all-properties-enabled", true, "id", i)
+	}
+}
+
+func BenchmarkDefaultEncoderAllPropertiesEnabledBuffered(b *testing.B) {
+	b.ReportAllocs()
+
+	logger := logs.NewLogger().
+		SetEncoder(shared.DefaultEncoderType).
+		ShowLogLevel(true).
+		AddDateTime(true).
+		EnableColors(true).
+		SetLogFile(initDevNullFile()).
+		EnableBuffering(true)
+	defer logger.Flush()
+
+	for i := 0; i < b.N; i++ {
+		logger.Debug("DEFAULT encoder", "all-properties-enabled", true, "id", i)
+	}
+}

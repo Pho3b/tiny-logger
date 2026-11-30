@@ -1,7 +1,7 @@
 package test
 
 import (
-	"os"
+	"io"
 
 	"github.com/Pho3b/tiny-logger/logs/log_level"
 	"github.com/Pho3b/tiny-logger/shared"
@@ -38,7 +38,7 @@ func (m *LoggerConfigMock) GetShowLogLevel() bool {
 	return m.ShowLogLevel
 }
 
-func (m *LoggerConfigMock) GetLogFile() *os.File {
+func (m *LoggerConfigMock) GetOutput() io.Writer {
 	return nil
 }
 

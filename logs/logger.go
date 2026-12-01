@@ -29,28 +29,28 @@ type Logger struct {
 // Debug logs a debug-level message if the logger's log level allows it.
 func (l *Logger) Debug(args ...any) {
 	if l.logLvl.Lvl >= ll.DebugLvl && len(args) > 0 {
-		l.encoder.Log(l, ll.DebugLvlName, l.checkOutFile(s.StdOutput), args...)
+		l.encoder.Log(l, ll.DebugLvlName, l.checkCustomOutput(s.StdOutput), args...)
 	}
 }
 
 // Info logs an informational-level message if the logger's log level allows it.
 func (l *Logger) Info(args ...any) {
 	if l.logLvl.Lvl >= ll.InfoLvl && len(args) > 0 {
-		l.encoder.Log(l, ll.InfoLvlName, l.checkOutFile(s.StdOutput), args...)
+		l.encoder.Log(l, ll.InfoLvlName, l.checkCustomOutput(s.StdOutput), args...)
 	}
 }
 
 // Warn logs a warning-level message if the logger's log level allows it.
 func (l *Logger) Warn(args ...any) {
 	if l.logLvl.Lvl >= ll.WarnLvl && len(args) > 0 {
-		l.encoder.Log(l, ll.WarnLvlName, l.checkOutFile(s.StdOutput), args...)
+		l.encoder.Log(l, ll.WarnLvlName, l.checkCustomOutput(s.StdOutput), args...)
 	}
 }
 
 // Error logs an error-level message if the logger's log level allows it.
 func (l *Logger) Error(args ...any) {
 	if l.logLvl.Lvl >= ll.ErrorLvl && len(args) > 0 && !l.areAllNil(args...) {
-		l.encoder.Log(l, ll.ErrorLvlName, l.checkOutFile(s.StdErrOutput), args...)
+		l.encoder.Log(l, ll.ErrorLvlName, l.checkCustomOutput(s.StdErrOutput), args...)
 	}
 }
 
@@ -58,7 +58,7 @@ func (l *Logger) Error(args ...any) {
 // otherwise the method does nothing.
 func (l *Logger) FatalError(args ...any) {
 	if len(args) > 0 && !l.areAllNil(args...) {
-		l.encoder.Log(l, ll.FatalErrorLvlName, l.checkOutFile(s.StdErrOutput), args...)
+		l.encoder.Log(l, ll.FatalErrorLvlName, l.checkCustomOutput(s.StdErrOutput), args...)
 		_ = l.Flush()
 		os.Exit(1)
 	}
@@ -297,11 +297,11 @@ func (l *Logger) areAllNil(args ...any) bool {
 	return true
 }
 
-// checkOutFile returns FileOutput if a custom output (file or io.Writer) is set, otherwise returns
+// checkCustomOutput returns CustomOutput if a custom output (file or io.Writer) is set, otherwise returns
 // the provided outType.
-func (l *Logger) checkOutFile(outType s.OutputType) s.OutputType {
+func (l *Logger) checkCustomOutput(outType s.OutputType) s.OutputType {
 	if l.out != nil {
-		return s.FileOutput
+		return s.CustomOutput
 	}
 
 	return outType

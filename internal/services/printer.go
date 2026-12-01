@@ -14,7 +14,7 @@ type Printer struct {
 }
 
 // PrintLog prints the given msgBuffer to the given outputType (stdout or stderr).
-// If outType == FileOutput, the message is written to the given 'out' writer
+// If outType == CustomOutput, the message is written to the given 'out' writer
 // (a log file or any io.Writer configured on the logger).
 func (p *Printer) PrintLog(outType s.OutputType, msgBuffer *bytes.Buffer, out io.Writer) {
 	var err error
@@ -24,7 +24,7 @@ func (p *Printer) PrintLog(outType s.OutputType, msgBuffer *bytes.Buffer, out io
 		_, err = os.Stdout.Write(msgBuffer.Bytes())
 	case s.StdErrOutput:
 		_, err = os.Stderr.Write(msgBuffer.Bytes())
-	case s.FileOutput:
+	case s.CustomOutput:
 		if out == nil {
 			_, _ = os.Stderr.Write([]byte("tiny-logger-err: given output is nil"))
 			return

@@ -20,14 +20,7 @@ const (
 // composer is implemented by every encoder: it writes a single log line (without the trailing
 // newline) into buf. headerColors is only honored by encoders that render a colored header.
 type composer interface {
-	compose(
-		buf *bytes.Buffer,
-		logger s.LoggerConfigsInterface,
-		lvl ll.LogLvlName,
-		showLogLevel bool,
-		headerColors bool,
-		args ...any,
-	)
+	compose(buf *bytes.Buffer, logger s.LoggerConfigsInterface, lvl ll.LogLvlName, showLogLevel bool, headerColors bool, args ...any)
 }
 
 type baseEncoder struct {
@@ -38,13 +31,7 @@ type baseEncoder struct {
 }
 
 // log composes a log line through enc and prints it to the given output type.
-func (b *baseEncoder) log(
-	enc composer,
-	logger s.LoggerConfigsInterface,
-	lvl ll.LogLvlName,
-	outType s.OutputType,
-	args ...any,
-) {
+func (b *baseEncoder) log(enc composer, logger s.LoggerConfigsInterface, lvl ll.LogLvlName, outType s.OutputType, args ...any) {
 	buf := b.getBuffer()
 	enc.compose(buf, logger, lvl, logger.GetShowLogLevel(), logger.GetColorsEnabled(), args...)
 	buf.WriteByte('\n')
@@ -188,7 +175,7 @@ func splitMsgAndExtras(cast func(any) string, args ...any) (string, []any) {
 // output (file or io.Writer) the same way the standard log methods do.
 func colorOutput(logger s.LoggerConfigsInterface) s.OutputType {
 	if logger.GetOutput() != nil {
-		return s.FileOutput
+		return s.CustomOutput
 	}
 
 	return s.StdOutput

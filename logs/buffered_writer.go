@@ -6,19 +6,11 @@ import (
 	"sync"
 )
 
-// defaultBufferSize is the size of the in-memory buffer used when buffering is enabled.
-const defaultBufferSize = 64 * 1024
+const defaultBufferSize = 64 * 1024 // 64Kb
 
-// bufferedWriter wraps a bufio.Writer with a mutex so that concurrent log writes neither
-// interleave nor race on the underlying buffer.
-// Buffered bytes reach the destination only when the buffer fills up or Flush is called.
 type bufferedWriter struct {
 	mu sync.Mutex
 	w  *bufio.Writer
-}
-
-func newBufferedWriter(dst io.Writer) *bufferedWriter {
-	return &bufferedWriter{w: bufio.NewWriterSize(dst, defaultBufferSize)}
 }
 
 // Write buffers p, flushing to the destination only when the buffer is full.
@@ -35,6 +27,14 @@ func (b *bufferedWriter) Flush() error {
 	defer b.mu.Unlock()
 
 	return b.w.Flush()
+}
+
+// newBufferedWriter returns a new bufferedWriter that wraps a bufio.Writer with a mutex so that concurrent log writes neither
+// interleave nor race on the underlying buffer.
+//
+// The bufferedWriter content bytes reach the destination (terminal, file ecc..) only when the buffer fills up or Flush is called.
+func newBufferedWriter(dst io.Writer) *bufferedWriter {
+	return &bufferedWriter{w: bufio.NewWriterSize(dst, defaultBufferSize)}
 }
 
 // reset flushes the pending data to the current destination and then points the buffer to dst.

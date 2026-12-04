@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/Pho3b/tiny-logger/shared"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 func TestYamlMarshaler_Marshal(t *testing.T) {

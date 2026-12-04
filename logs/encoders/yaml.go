@@ -2,7 +2,6 @@ package encoders
 
 import (
 	"bytes"
-	"sync"
 
 	"github.com/Pho3b/tiny-logger/internal/services"
 	c "github.com/Pho3b/tiny-logger/logs/colors"
@@ -11,93 +10,50 @@ import (
 )
 
 type YAMLEncoder struct {
-	baseEncoder
-	DateTimePrinter *services.DateTimePrinter
-	yamlMarshaler   services.YamlMarshaler
-	printer         services.Printer
+	*baseEncoder
+	yamlMarshaler services.YamlMarshaler
 }
 
 // Log formats and prints a log message to the given output type.
-// Internally used by all the encoder Log methods.
 func (y *YAMLEncoder) Log(
 	logger s.LoggerConfigsInterface,
 	logLvlName ll.LogLvlName,
 	outType s.OutputType,
 	args ...any,
 ) {
-	dEnabled, tEnabled := logger.GetDateTimeEnabled()
-	msg, extras := splitMsgAndExtras(y.castToString, args...)
-	msgBuffer := y.getBuffer()
-
-	y.composeMsgInto(
-		msgBuffer,
-		y.yamlMarshaler,
-		logLvlName,
-		dEnabled,
-		tEnabled,
-		logger.GetShowLogLevel(),
-		logger.GetDateTimeFormat(),
-		msg,
-		extras...,
-	)
-
-	msgBuffer.WriteByte('\n')
-	y.printer.PrintLog(outType, msgBuffer, logger.GetLogFile())
-	y.putBuffer(msgBuffer)
+	y.log(y, logger, logLvlName, outType, args...)
 }
 
 // Color formats and prints a colored Log message using the specified color.
 func (y *YAMLEncoder) Color(logger s.LoggerConfigsInterface, color c.Color, args ...any) {
-	if len(args) > 0 {
-		msgBuffer := y.getBuffer()
-		dEnabled, tEnabled := logger.GetDateTimeEnabled()
-		msg, extras := splitMsgAndExtras(y.castToString, args...)
-		msgBuffer.WriteString(color.String())
-
-		y.composeMsgInto(
-			msgBuffer,
-			y.yamlMarshaler,
-			ll.InfoLvlName,
-			dEnabled,
-			tEnabled,
-			false,
-			logger.GetDateTimeFormat(),
-			msg,
-			extras...,
-		)
-
-		msgBuffer.WriteString(c.Reset.String())
-		msgBuffer.WriteByte('\n')
-		y.printer.PrintLog(colorOutput(logger), msgBuffer, logger.GetLogFile())
-		y.putBuffer(msgBuffer)
-	}
+	y.color(y, logger, color, args...)
 }
 
-// composeMsgInto formats and writes the given 'msg' into the given buffer.
-func (y *YAMLEncoder) composeMsgInto(
+// compose writes the YAML log entry into buf. The first arg is the message, the rest are the extras.
+func (y *YAMLEncoder) compose(
 	buf *bytes.Buffer,
-	yamlMarshaler services.YamlMarshaler,
+	logger s.LoggerConfigsInterface,
 	logLevel ll.LogLvlName,
-	dateEnabled bool,
-	timeEnabled bool,
 	showLogLevel bool,
-	dateTimeFormat s.DateTimeFormat,
-	msg string,
-	extras ...any,
+	_ bool,
+	args ...any,
 ) {
+	msg, extras := splitMsgAndExtras(y.castToString, args...)
 	buf.Grow((averageWordLen * len(extras)) + len(msg) + 60)
-	date, time, unixTs := y.DateTimePrinter.RetrieveDateTime(dateTimeFormat, dateEnabled, timeEnabled)
+
+	dateEnabled, timeEnabled := logger.GetDateTimeEnabled()
+	dateStr, timeStr, unixTs := y.DateTimePrinter.RetrieveDateTime(logger.GetDateTimeFormat(), dateEnabled, timeEnabled)
 
 	if !showLogLevel {
 		logLevel = ""
 	}
 
-	yamlMarshaler.MarshalInto(
+	y.yamlMarshaler.MarshalInto(
 		buf,
 		services.YamlLogEntry{
 			Level:   logLevel.String(),
-			Date:    date,
-			Time:    time,
+			Date:    dateStr,
+			Time:    timeStr,
 			UnixTS:  unixTs,
 			Message: msg,
 			Extras:  extras,
@@ -111,13 +67,8 @@ func NewYAMLEncoder(
 	yamlMarshaler services.YamlMarshaler,
 	dateTimePrinter *services.DateTimePrinter,
 ) *YAMLEncoder {
-	encoder := &YAMLEncoder{DateTimePrinter: dateTimePrinter, yamlMarshaler: yamlMarshaler, printer: printer}
-	encoder.encoderType = s.YamlEncoderType
-	encoder.bufferSyncPool = sync.Pool{
-		New: func() any {
-			return new(bytes.Buffer)
-		},
+	return &YAMLEncoder{
+		baseEncoder:   newBaseEncoder(s.YamlEncoderType, printer, dateTimePrinter),
+		yamlMarshaler: yamlMarshaler,
 	}
-
-	return encoder
 }

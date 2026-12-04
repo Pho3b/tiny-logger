@@ -2,7 +2,6 @@ package encoders
 
 import (
 	"bytes"
-	"sync"
 
 	"github.com/Pho3b/tiny-logger/internal/services"
 	c "github.com/Pho3b/tiny-logger/logs/colors"
@@ -11,10 +10,7 @@ import (
 )
 
 type DefaultEncoder struct {
-	baseEncoder
-	dateTimeFormat  s.DateTimeFormat
-	printer         services.Printer
-	DateTimePrinter *services.DateTimePrinter
+	*baseEncoder
 }
 
 // Log formats and prints a Log message to the given output type.
@@ -24,65 +20,28 @@ func (d *DefaultEncoder) Log(
 	outType s.OutputType,
 	args ...any,
 ) {
-	dEnabled, tEnabled := logger.GetDateTimeEnabled()
-	msgBuffer := d.getBuffer()
-
-	d.composeMsgInto(
-		msgBuffer,
-		logLvlName,
-		dEnabled,
-		tEnabled,
-		logger.GetColorsEnabled(),
-		logger.GetShowLogLevel(),
-		logger.GetDateTimeFormat(),
-		args...,
-	)
-
-	msgBuffer.WriteByte('\n')
-	d.printer.PrintLog(outType, msgBuffer, logger.GetLogFile())
-	d.putBuffer(msgBuffer)
+	d.log(d, logger, logLvlName, outType, args...)
 }
 
 // Color formats and prints a colored Log message using the specified color.
 func (d *DefaultEncoder) Color(logger s.LoggerConfigsInterface, color c.Color, args ...any) {
-	if len(args) > 0 {
-		dEnabled, tEnabled := logger.GetDateTimeEnabled()
-		msgBuffer := d.getBuffer()
-		msgBuffer.WriteString(color.String())
-
-		d.composeMsgInto(
-			msgBuffer,
-			ll.InfoLvlName,
-			dEnabled,
-			tEnabled,
-			false,
-			false,
-			logger.GetDateTimeFormat(),
-			args...,
-		)
-
-		msgBuffer.WriteString(c.Reset.String())
-		msgBuffer.WriteByte('\n')
-		d.printer.PrintLog(colorOutput(logger), msgBuffer, logger.GetLogFile())
-		d.putBuffer(msgBuffer)
-	}
+	d.color(d, logger, color, args...)
 }
 
-// composeMsgInto formats and writes the given 'msg' into the given buffer.
-func (d *DefaultEncoder) composeMsgInto(
+// compose writes the plain text log line into buf: 'LEVEL [date time]: arg1 arg2 ...'.
+func (d *DefaultEncoder) compose(
 	buf *bytes.Buffer,
+	logger s.LoggerConfigsInterface,
 	logLevel ll.LogLvlName,
-	dateEnabled bool,
-	timeEnabled bool,
-	headerColorEnabled bool,
 	showLogLevel bool,
-	dateTimeFormat s.DateTimeFormat,
+	headerColors bool,
 	args ...any,
 ) {
 	buf.Grow(len(args)*averageWordLen + defaultCharOverhead)
 
+	dateEnabled, timeEnabled := logger.GetDateTimeEnabled()
 	isDateOrTimeEnabled := dateEnabled || timeEnabled
-	colors := d.printer.RetrieveColorsFromLogLevel(headerColorEnabled, logLevel)
+	colors := d.printer.RetrieveColorsFromLogLevel(headerColors, logLevel)
 	buf.WriteString(string(colors[0]))
 
 	if showLogLevel {
@@ -94,7 +53,7 @@ func (d *DefaultEncoder) composeMsgInto(
 	}
 
 	if isDateOrTimeEnabled {
-		dateStr, timeStr, unixTs := d.DateTimePrinter.RetrieveDateTime(dateTimeFormat, dateEnabled, timeEnabled)
+		dateStr, timeStr, unixTs := d.DateTimePrinter.RetrieveDateTime(logger.GetDateTimeFormat(), dateEnabled, timeEnabled)
 		d.addFormattedDateTime(buf, dateStr, timeStr, unixTs)
 	}
 
@@ -133,17 +92,6 @@ func (d *DefaultEncoder) addFormattedDateTime(buf *bytes.Buffer, dateStr, timeSt
 }
 
 // NewDefaultEncoder initializes and returns a new DefaultEncoder instance.
-func NewDefaultEncoder(
-	printer services.Printer,
-	dateTimePrinter *services.DateTimePrinter,
-) *DefaultEncoder {
-	encoder := &DefaultEncoder{DateTimePrinter: dateTimePrinter, printer: printer}
-	encoder.encoderType = s.DefaultEncoderType
-	encoder.bufferSyncPool = sync.Pool{
-		New: func() any {
-			return new(bytes.Buffer)
-		},
-	}
-
-	return encoder
+func NewDefaultEncoder(printer services.Printer, dateTimePrinter *services.DateTimePrinter) *DefaultEncoder {
+	return &DefaultEncoder{baseEncoder: newBaseEncoder(s.DefaultEncoderType, printer, dateTimePrinter)}
 }

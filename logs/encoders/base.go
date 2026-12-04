@@ -6,6 +6,9 @@ import (
 	"strconv"
 	"sync"
 
+	"github.com/Pho3b/tiny-logger/internal/services"
+	"github.com/Pho3b/tiny-logger/logs/colors"
+	ll "github.com/Pho3b/tiny-logger/logs/log_level"
 	s "github.com/Pho3b/tiny-logger/shared"
 )
 
@@ -14,9 +17,41 @@ const (
 	defaultCharOverhead = 50
 )
 
+// composer is implemented by every encoder: it writes a single log line (without the trailing
+// newline) into buf. headerColors is only honored by encoders that render a colored header.
+type composer interface {
+	compose(buf *bytes.Buffer, logger s.LoggerConfigsInterface, lvl ll.LogLvlName, showLogLevel bool, headerColors bool, args ...any)
+}
+
 type baseEncoder struct {
-	encoderType    s.EncoderType
-	bufferSyncPool sync.Pool
+	encoderType     s.EncoderType
+	bufferSyncPool  sync.Pool
+	printer         services.Printer
+	DateTimePrinter *services.DateTimePrinter
+}
+
+// log composes a log line through enc and prints it to the given output type.
+func (b *baseEncoder) log(enc composer, logger s.LoggerConfigsInterface, lvl ll.LogLvlName, outType s.OutputType, args ...any) {
+	buf := b.getBuffer()
+	enc.compose(buf, logger, lvl, logger.GetShowLogLevel(), logger.GetColorsEnabled(), args...)
+	buf.WriteByte('\n')
+	b.printer.PrintLog(outType, buf, logger.GetOutput())
+	b.putBuffer(buf)
+}
+
+// color composes a log line through enc, wraps it in the given color and prints it.
+func (b *baseEncoder) color(enc composer, logger s.LoggerConfigsInterface, color colors.Color, args ...any) {
+	if len(args) == 0 {
+		return
+	}
+
+	buf := b.getBuffer()
+	buf.WriteString(color.String())
+	enc.compose(buf, logger, ll.InfoLvlName, false, false, args...)
+	buf.WriteString(colors.Reset.String())
+	buf.WriteByte('\n')
+	b.printer.PrintLog(colorOutput(logger), buf, logger.GetOutput())
+	b.putBuffer(buf)
 }
 
 // castAndConcatenateInto writes all the given arguments cast to string and concatenated by a white space
@@ -137,10 +172,10 @@ func splitMsgAndExtras(cast func(any) string, args ...any) (string, []any) {
 }
 
 // colorOutput returns the output type a Color log should be written to, honoring a configured
-// log file the same way the standard log methods do.
+// output (file or io.Writer) the same way the standard log methods do.
 func colorOutput(logger s.LoggerConfigsInterface) s.OutputType {
-	if logger.GetLogFile() != nil {
-		return s.FileOutput
+	if logger.GetOutput() != nil {
+		return s.CustomOutput
 	}
 
 	return s.StdOutput
@@ -161,4 +196,18 @@ func (b *baseEncoder) putBuffer(buf *bytes.Buffer) {
 // GetType returns the encoder type.
 func (b *baseEncoder) GetType() s.EncoderType {
 	return b.encoderType
+}
+
+// newBaseEncoder returns a baseEncoder of the given type with an initialized buffer pool.
+func newBaseEncoder(
+	encoderType s.EncoderType,
+	printer services.Printer,
+	dateTimePrinter *services.DateTimePrinter,
+) *baseEncoder {
+	return &baseEncoder{
+		encoderType:     encoderType,
+		printer:         printer,
+		DateTimePrinter: dateTimePrinter,
+		bufferSyncPool:  sync.Pool{New: func() any { return new(bytes.Buffer) }},
+	}
 }

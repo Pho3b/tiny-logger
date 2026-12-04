@@ -35,7 +35,7 @@ func TestPrinter_PrintLog_Stderr(t *testing.T) {
 	assert.Equal(t, "hello stderr", output)
 }
 
-func TestPrinter_PrintLog_FileOutput_WritesToFile(t *testing.T) {
+func TestPrinter_PrintLog_CustomOutput_WritesToFile(t *testing.T) {
 	p := NewPrinter()
 	buf := bytes.NewBufferString("file log")
 
@@ -44,22 +44,22 @@ func TestPrinter_PrintLog_FileOutput_WritesToFile(t *testing.T) {
 	defer os.Remove(tmpFile.Name())
 	defer tmpFile.Close()
 
-	p.PrintLog(s.FileOutput, buf, tmpFile)
+	p.PrintLog(s.CustomOutput, buf, tmpFile)
 
 	content, err := os.ReadFile(tmpFile.Name())
 	assert.NoError(t, err)
 	assert.Equal(t, "file log", string(content))
 }
 
-func TestPrinter_PrintLog_FileOutput_NilFile_WritesErrorToStderr(t *testing.T) {
+func TestPrinter_PrintLog_CustomOutput_NilFile_WritesErrorToStderr(t *testing.T) {
 	p := NewPrinter()
 	buf := bytes.NewBufferString("ignored")
 
 	output := test.CaptureErrorOutput(func() {
-		p.PrintLog(s.FileOutput, buf, nil)
+		p.PrintLog(s.CustomOutput, buf, nil)
 	})
 
-	assert.Contains(t, output, "tiny-logger-err: given out file is nil")
+	assert.Contains(t, output, "tiny-logger-err: given output is nil")
 }
 
 func TestPrinter_PrintLog_WriteError_LogsToStderr(t *testing.T) {
@@ -71,7 +71,7 @@ func TestPrinter_PrintLog_WriteError_LogsToStderr(t *testing.T) {
 	badFile := os.NewFile(^uintptr(0), "bad")
 
 	output := test.CaptureErrorOutput(func() {
-		p.PrintLog(s.FileOutput, buf, badFile)
+		p.PrintLog(s.CustomOutput, buf, badFile)
 	})
 
 	assert.Contains(t, output, "tiny-logger-err:")

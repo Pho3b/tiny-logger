@@ -1,6 +1,8 @@
 package logs
 
 import (
+	"errors"
+	"io"
 	"os"
 
 	"github.com/Pho3b/tiny-logger/internal/services"
@@ -18,6 +20,8 @@ type Logger struct {
 	encoder         s.EncoderInterface
 	logLvl          ll.LogLevel
 	outFile         *os.File
+	out             io.Writer
+	bufOut          *bufferedWriter
 	dateTimeFormat  s.DateTimeFormat
 	printer         services.Printer
 	dateTimePrinter *services.DateTimePrinter
@@ -26,28 +30,28 @@ type Logger struct {
 // Debug logs a debug-level message if the logger's log level allows it.
 func (l *Logger) Debug(args ...any) {
 	if l.logLvl.Lvl >= ll.DebugLvl && len(args) > 0 {
-		l.encoder.Log(l, ll.DebugLvlName, l.checkOutFile(s.StdOutput), args...)
+		l.encoder.Log(l, ll.DebugLvlName, l.checkCustomOutput(s.StdOutput), args...)
 	}
 }
 
 // Info logs an informational-level message if the logger's log level allows it.
 func (l *Logger) Info(args ...any) {
 	if l.logLvl.Lvl >= ll.InfoLvl && len(args) > 0 {
-		l.encoder.Log(l, ll.InfoLvlName, l.checkOutFile(s.StdOutput), args...)
+		l.encoder.Log(l, ll.InfoLvlName, l.checkCustomOutput(s.StdOutput), args...)
 	}
 }
 
 // Warn logs a warning-level message if the logger's log level allows it.
 func (l *Logger) Warn(args ...any) {
 	if l.logLvl.Lvl >= ll.WarnLvl && len(args) > 0 {
-		l.encoder.Log(l, ll.WarnLvlName, l.checkOutFile(s.StdOutput), args...)
+		l.encoder.Log(l, ll.WarnLvlName, l.checkCustomOutput(s.StdOutput), args...)
 	}
 }
 
 // Error logs an error-level message if the logger's log level allows it.
 func (l *Logger) Error(args ...any) {
 	if l.logLvl.Lvl >= ll.ErrorLvl && len(args) > 0 && !l.areAllNil(args...) {
-		l.encoder.Log(l, ll.ErrorLvlName, l.checkOutFile(s.StdErrOutput), args...)
+		l.encoder.Log(l, ll.ErrorLvlName, l.checkCustomOutput(s.StdErrOutput), args...)
 	}
 }
 
@@ -55,7 +59,8 @@ func (l *Logger) Error(args ...any) {
 // otherwise the method does nothing.
 func (l *Logger) FatalError(args ...any) {
 	if len(args) > 0 && !l.areAllNil(args...) {
-		l.encoder.Log(l, ll.FatalErrorLvlName, l.checkOutFile(s.StdErrOutput), args...)
+		l.encoder.Log(l, ll.FatalErrorLvlName, l.checkCustomOutput(s.StdErrOutput), args...)
+		_ = l.Flush()
 		os.Exit(1)
 	}
 }
@@ -179,23 +184,107 @@ func (l *Logger) SetLogFile(file *os.File) *Logger {
 	}
 
 	l.outFile = file
-	return l
+	return l.SetOutput(file)
 }
 
-// CloseLogFile closes the current log file if it exists. If no file is set, a warning is logged
-// and the method does nothing.
+// CloseLogFile flushes any buffered logs and closes the current log file if it exists.
+// If no file is set, a warning is logged and the method does nothing.
+//
+// The file is always closed, even when the final flush fails (both errors are then returned),
+// otherwise a failing destination would leak the file descriptor. If the file was the active
+// output, logs go back to stdout/stderr and buffering is switched off: the buffer was bound to the
+// closed file, call EnableBuffering again to buffer the new destination.
 func (l *Logger) CloseLogFile() error {
 	if l.outFile == nil {
 		l.Warn("no log file opened, skipping close")
 		return nil
 	}
 
-	if err := l.outFile.Close(); err != nil {
-		return err
-	}
+	file := l.outFile
+	fileIsOutput := l.out == io.Writer(file)
+
+	flushErr := l.Flush()
+	closeErr := file.Close()
 
 	l.outFile = nil
-	return nil
+	if fileIsOutput {
+		l.out = nil
+		l.bufOut = nil
+	}
+
+	return errors.Join(flushErr, closeErr)
+}
+
+// GetOutput returns the writer every log level is currently redirected to, or nil when logs
+// go to stdout/stderr. When buffering is enabled the returned writer is the buffer itself.
+func (l *Logger) GetOutput() io.Writer {
+	if l.bufOut != nil {
+		return l.bufOut
+	}
+
+	return l.out
+}
+
+// SetOutput redirects all log levels to the given io.Writer (SetLogFile is a shorthand for this
+// method that also tracks the *os.File so it can be closed through CloseLogFile).
+// If the given writer is nil, a warning is logged and the method does nothing.
+func (l *Logger) SetOutput(w io.Writer) *Logger {
+	if w == nil {
+		l.Warn("the given output writer is nil, skipping logs redirection")
+		return l
+	}
+
+	l.out = w
+
+	if l.bufOut != nil {
+		if err := l.bufOut.reset(w); err != nil {
+			reportError(err)
+		}
+	}
+
+	return l
+}
+
+// EnableBuffering enables or disables in-memory buffering of the log output.
+// When enabled, log lines are accumulated in a 64KB buffer and written to the output only when
+// the buffer is full or Flush is called: this removes one write syscall per log line, which is
+// by far the most expensive step of logging. Remember to call Flush (e.g. 'defer logger.Flush()')
+// before the program exits, otherwise the last buffered lines are lost.
+// Buffering applies to the output set through SetOutput/SetLogFile; if none is set, os.Stdout is
+// used and, while buffering is enabled, every log level (errors included) goes there.
+// Disabling buffering flushes the pending lines first (a failed flush is reported on stderr) and
+// restores the routing that was in place before: errors go to stderr again unless an output was
+// set explicitly.
+func (l *Logger) EnableBuffering(enable bool) *Logger {
+	if !enable {
+		if err := l.Flush(); err != nil {
+			reportError(err)
+		}
+
+		l.bufOut = nil
+
+		return l
+	}
+
+	if l.bufOut == nil {
+		dst := l.out
+		if dst == nil {
+			dst = os.Stdout // l.out stays nil: it only holds an output chosen by the user
+		}
+
+		l.bufOut = newBufferedWriter(dst)
+	}
+
+	return l
+}
+
+// Flush writes any buffered log lines to the output. It is a no-op when buffering is disabled.
+func (l *Logger) Flush() error {
+	if l.bufOut == nil {
+		return nil
+	}
+
+	return l.bufOut.Flush()
 }
 
 // GetDateTimeFormat returns the current DateTimeFormat of the logger.
@@ -221,13 +310,20 @@ func (l *Logger) areAllNil(args ...any) bool {
 	return true
 }
 
-// checkOutFile returns FileOutput if a log file is set, otherwise returns the provided outType.
-func (l *Logger) checkOutFile(outType s.OutputType) s.OutputType {
-	if l.outFile != nil {
-		return s.FileOutput
+// checkCustomOutput returns CustomOutput if a custom output (file, io.Writer or the buffer) is set,
+// otherwise returns the provided outType.
+// It must stay consistent with GetOutput, which is what the printer ends up writing to.
+func (l *Logger) checkCustomOutput(outType s.OutputType) s.OutputType {
+	if l.out != nil || l.bufOut != nil {
+		return s.CustomOutput
 	}
 
 	return outType
+}
+
+// reportError prints an internal logger error to stderr, the same way the printer does for a failed write.
+func reportError(err error) {
+	_, _ = os.Stderr.Write([]byte("tiny-logger-err: " + err.Error() + "\n"))
 }
 
 // NewLogger creates and returns a new Logger instance with default settings.

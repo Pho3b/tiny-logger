@@ -12,7 +12,7 @@ import (
 	"github.com/Pho3b/tiny-logger/shared"
 	"github.com/Pho3b/tiny-logger/test"
 	"github.com/stretchr/testify/assert"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 func decodeYamlLogEntry(t *testing.T, logOutput string) shared.YamlLog {

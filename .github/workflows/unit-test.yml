@@ -21,3 +21,26 @@ jobs:
           go-version: stable
       - name: Run tests
         run: go test -cover ./... -race
+
+  # Guards the compatibility promise made in the README ("Go version 1.21.x and above"): the library
+  # must keep building and passing its tests on the oldest Go release it claims to support.
+  # Keep this version in sync with the `go` directive in go.mod and with the README.
+  test-min-go:
+    name: Run Tests (Go 1.21, minimum supported)
+    runs-on: ubuntu-latest
+    env:
+      # Since Go 1.21 the go command silently downloads a newer toolchain when go.mod asks for one.
+      # That would turn this job into a false positive (a newer Go passing while 1.21 is broken), so
+      # forbid it: if go.mod ever requires more than 1.21 the job fails loudly instead.
+      GOTOOLCHAIN: local
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.21' # resolves to the latest 1.21.x patch release
+      - name: Show Go version
+        run: go version
+      - name: Run tests
+        run: go test -cover ./... -race

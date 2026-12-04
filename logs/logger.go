@@ -1,6 +1,7 @@
 package logs
 
 import (
+	"errors"
 	"io"
 	"os"
 
@@ -188,26 +189,30 @@ func (l *Logger) SetLogFile(file *os.File) *Logger {
 
 // CloseLogFile flushes any buffered logs and closes the current log file if it exists.
 // If no file is set, a warning is logged and the method does nothing.
+//
+// The file is always closed, even when the final flush fails (both errors are then returned),
+// otherwise a failing destination would leak the file descriptor. If the file was the active
+// output, logs go back to stdout/stderr and buffering is switched off: the buffer was bound to the
+// closed file, call EnableBuffering again to buffer the new destination.
 func (l *Logger) CloseLogFile() error {
 	if l.outFile == nil {
 		l.Warn("no log file opened, skipping close")
 		return nil
 	}
 
-	if err := l.Flush(); err != nil {
-		return err
-	}
+	file := l.outFile
+	fileIsOutput := l.out == io.Writer(file)
 
-	if err := l.outFile.Close(); err != nil {
-		return err
-	}
-
-	if l.out == io.Writer(l.outFile) {
-		l.out = nil
-	}
+	flushErr := l.Flush()
+	closeErr := file.Close()
 
 	l.outFile = nil
-	return nil
+	if fileIsOutput {
+		l.out = nil
+		l.bufOut = nil
+	}
+
+	return errors.Join(flushErr, closeErr)
 }
 
 // GetOutput returns the writer every log level is currently redirected to, or nil when logs
@@ -232,7 +237,9 @@ func (l *Logger) SetOutput(w io.Writer) *Logger {
 	l.out = w
 
 	if l.bufOut != nil {
-		_ = l.bufOut.reset(w)
+		if err := l.bufOut.reset(w); err != nil {
+			reportError(err)
+		}
 	}
 
 	return l
@@ -244,22 +251,28 @@ func (l *Logger) SetOutput(w io.Writer) *Logger {
 // by far the most expensive step of logging. Remember to call Flush (e.g. 'defer logger.Flush()')
 // before the program exits, otherwise the last buffered lines are lost.
 // Buffering applies to the output set through SetOutput/SetLogFile; if none is set, os.Stdout is
-// used and every log level (errors included) goes there.
-// Disabling buffering flushes the pending lines first.
+// used and, while buffering is enabled, every log level (errors included) goes there.
+// Disabling buffering flushes the pending lines first (a failed flush is reported on stderr) and
+// restores the routing that was in place before: errors go to stderr again unless an output was
+// set explicitly.
 func (l *Logger) EnableBuffering(enable bool) *Logger {
 	if !enable {
-		_ = l.Flush()
+		if err := l.Flush(); err != nil {
+			reportError(err)
+		}
+
 		l.bufOut = nil
 
 		return l
 	}
 
-	if l.out == nil {
-		l.out = os.Stdout
-	}
-
 	if l.bufOut == nil {
-		l.bufOut = newBufferedWriter(l.out)
+		dst := l.out
+		if dst == nil {
+			dst = os.Stdout // l.out stays nil: it only holds an output chosen by the user
+		}
+
+		l.bufOut = newBufferedWriter(dst)
 	}
 
 	return l
@@ -297,14 +310,20 @@ func (l *Logger) areAllNil(args ...any) bool {
 	return true
 }
 
-// checkCustomOutput returns CustomOutput if a custom output (file or io.Writer) is set, otherwise returns
-// the provided outType.
+// checkCustomOutput returns CustomOutput if a custom output (file, io.Writer or the buffer) is set,
+// otherwise returns the provided outType.
+// It must stay consistent with GetOutput, which is what the printer ends up writing to.
 func (l *Logger) checkCustomOutput(outType s.OutputType) s.OutputType {
-	if l.out != nil {
+	if l.out != nil || l.bufOut != nil {
 		return s.CustomOutput
 	}
 
 	return outType
+}
+
+// reportError prints an internal logger error to stderr, the same way the printer does for a failed write.
+func reportError(err error) {
+	_, _ = os.Stderr.Write([]byte("tiny-logger-err: " + err.Error() + "\n"))
 }
 
 // NewLogger creates and returns a new Logger instance with default settings.

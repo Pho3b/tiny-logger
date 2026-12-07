@@ -7,33 +7,21 @@ import (
 
 	c "github.com/Pho3b/tiny-logger/logs/colors"
 	"github.com/Pho3b/tiny-logger/logs/log_level"
-	s "github.com/Pho3b/tiny-logger/shared"
 )
 
 type Printer struct {
 }
 
-// PrintLog prints the given msgBuffer to the given outputType (stdout or stderr).
-// If outType == CustomOutput, the message is written to the given 'out' writer
-// (a log file or any io.Writer configured on the logger).
-func (p *Printer) PrintLog(outType s.OutputType, msgBuffer *bytes.Buffer, out io.Writer) {
-	var err error
-
-	switch outType {
-	case s.StdOutput:
-		_, err = os.Stdout.Write(msgBuffer.Bytes())
-	case s.StdErrOutput:
-		_, err = os.Stderr.Write(msgBuffer.Bytes())
-	case s.CustomOutput:
-		if out == nil {
-			_, _ = os.Stderr.Write([]byte("tiny-logger-err: given output is nil\n"))
-			return
-		}
-
-		_, err = out.Write(msgBuffer.Bytes())
+// PrintLog writes the given msgBuffer to the given 'out' writer (os.Stdout, os.Stderr, a log file
+// or any io.Writer configured on the logger). 
+// A failed write is reported on stderr.
+func (p *Printer) PrintLog(out io.Writer, msgBuffer *bytes.Buffer) {
+	if out == nil {
+		_, _ = os.Stderr.Write([]byte("tiny-logger-err: given output is nil\n"))
+		return
 	}
 
-	if err != nil {
+	if _, err := out.Write(msgBuffer.Bytes()); err != nil {
 		_, _ = os.Stderr.Write([]byte("tiny-logger-err: " + err.Error() + "\n"))
 	}
 }

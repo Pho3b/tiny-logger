@@ -9,7 +9,6 @@ import (
 	"github.com/Pho3b/tiny-logger/internal/services"
 	"github.com/Pho3b/tiny-logger/logs/colors"
 	ll "github.com/Pho3b/tiny-logger/logs/log_level"
-	s "github.com/Pho3b/tiny-logger/shared"
 	"github.com/Pho3b/tiny-logger/test"
 	"github.com/stretchr/testify/assert"
 )
@@ -19,7 +18,7 @@ func TestLogDebug(t *testing.T) {
 	loggerConfig := &test.LoggerConfigMock{DateEnabled: true, TimeEnabled: true, ColorsEnabled: true, ShowLogLevel: true}
 
 	output := test.CaptureOutput(func() {
-		encoder.Log(loggerConfig, ll.DebugLvlName, s.StdOutput, "Test debug message")
+		encoder.Log(loggerConfig, ll.DebugLvlName, os.Stdout, "Test debug message")
 	})
 
 	assert.Contains(t, output, "DEBUG")
@@ -31,7 +30,7 @@ func TestLogInfo(t *testing.T) {
 	loggerConfig := &test.LoggerConfigMock{DateEnabled: true, TimeEnabled: true, ColorsEnabled: true, ShowLogLevel: true}
 
 	output := test.CaptureOutput(func() {
-		encoder.Log(loggerConfig, ll.InfoLvlName, s.StdOutput, "Test info message")
+		encoder.Log(loggerConfig, ll.InfoLvlName, os.Stdout, "Test info message")
 	})
 
 	assert.Contains(t, output, "INFO")
@@ -43,7 +42,7 @@ func TestLogWarn(t *testing.T) {
 	loggerConfig := &test.LoggerConfigMock{DateEnabled: true, TimeEnabled: true, ColorsEnabled: true, ShowLogLevel: true}
 
 	output := test.CaptureOutput(func() {
-		encoder.Log(loggerConfig, ll.WarnLvlName, s.StdOutput, "Test warning message")
+		encoder.Log(loggerConfig, ll.WarnLvlName, os.Stdout, "Test warning message")
 	})
 
 	assert.Contains(t, output, "WARN")
@@ -55,7 +54,7 @@ func TestLogError(t *testing.T) {
 	loggerConfig := &test.LoggerConfigMock{DateEnabled: true, TimeEnabled: true, ColorsEnabled: true, ShowLogLevel: true}
 
 	output := test.CaptureErrorOutput(func() {
-		encoder.Log(loggerConfig, ll.ErrorLvlName, s.StdErrOutput, "Test error message")
+		encoder.Log(loggerConfig, ll.ErrorLvlName, os.Stderr, "Test error message")
 	})
 
 	assert.Contains(t, output, "ERROR")
@@ -67,7 +66,7 @@ func TestLogFatalError(t *testing.T) {
 	loggerConfig := &test.LoggerConfigMock{DateEnabled: true, TimeEnabled: true, ColorsEnabled: true, ShowLogLevel: true}
 
 	if os.Getenv("BE_CRASHER") == "1" {
-		encoder.Log(loggerConfig, ll.FatalErrorLvlName, s.StdOutput, "Test fatal error message")
+		encoder.Log(loggerConfig, ll.FatalErrorLvlName, os.Stdout, "Test fatal error message")
 		return
 	}
 
@@ -109,7 +108,7 @@ func TestShowLogLevel(t *testing.T) {
 	loggerConfig := &test.LoggerConfigMock{DateEnabled: true, TimeEnabled: true, ColorsEnabled: true, ShowLogLevel: true}
 
 	output := test.CaptureOutput(func() {
-		encoder.Log(loggerConfig, ll.DebugLvlName, s.StdOutput, "Test my-test message")
+		encoder.Log(loggerConfig, ll.DebugLvlName, os.Stdout, "Test my-test message")
 	})
 
 	assert.Contains(t, output, "DEBUG")
@@ -118,7 +117,7 @@ func TestShowLogLevel(t *testing.T) {
 	loggerConfig = &test.LoggerConfigMock{DateEnabled: true, TimeEnabled: true, ShowLogLevel: false}
 
 	output = test.CaptureOutput(func() {
-		encoder.Log(loggerConfig, ll.DebugLvlName, s.StdOutput, "Test my-test message")
+		encoder.Log(loggerConfig, ll.DebugLvlName, os.Stdout, "Test my-test message")
 	})
 
 	assert.NotContains(t, output, "DEBUG:")
@@ -129,16 +128,16 @@ func TestCheckColorsInTheOutput(t *testing.T) {
 	encoder := NewDefaultEncoder(services.NewPrinter(), services.GetDateTimePrinter())
 	loggerConfig := &test.LoggerConfigMock{DateEnabled: false, TimeEnabled: false, ColorsEnabled: true, ShowLogLevel: true}
 
-	output := test.CaptureOutput(func() { encoder.Log(loggerConfig, ll.DebugLvlName, s.StdOutput, "Test msg") })
+	output := test.CaptureOutput(func() { encoder.Log(loggerConfig, ll.DebugLvlName, os.Stdout, "Test msg") })
 	assert.Contains(t, output, colors.Gray.String())
 
-	output = test.CaptureOutput(func() { encoder.Log(loggerConfig, ll.InfoLvlName, s.StdOutput, "Test my-test message") })
+	output = test.CaptureOutput(func() { encoder.Log(loggerConfig, ll.InfoLvlName, os.Stdout, "Test my-test message") })
 	assert.Contains(t, output, colors.Cyan.String())
 
-	output = test.CaptureOutput(func() { encoder.Log(loggerConfig, ll.WarnLvlName, s.StdOutput, "Test my-test message") })
+	output = test.CaptureOutput(func() { encoder.Log(loggerConfig, ll.WarnLvlName, os.Stdout, "Test my-test message") })
 	assert.Contains(t, output, colors.Yellow.String())
 
-	output = test.CaptureErrorOutput(func() { encoder.Log(loggerConfig, ll.ErrorLvlName, s.StdErrOutput, "Test my-test message") })
+	output = test.CaptureErrorOutput(func() { encoder.Log(loggerConfig, ll.ErrorLvlName, os.Stderr, "Test my-test message") })
 	assert.Contains(t, output, colors.Red.String())
 }
 

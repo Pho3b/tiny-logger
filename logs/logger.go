@@ -30,28 +30,28 @@ type Logger struct {
 // Debug logs a debug-level message if the logger's log level allows it.
 func (l *Logger) Debug(args ...any) {
 	if l.logLvl.Lvl >= ll.DebugLvl && len(args) > 0 {
-		l.encoder.Log(l, ll.DebugLvlName, l.checkCustomOutput(s.StdOutput), args...)
+		l.encoder.Log(l, ll.DebugLvlName, l.output(os.Stdout), args...)
 	}
 }
 
 // Info logs an informational-level message if the logger's log level allows it.
 func (l *Logger) Info(args ...any) {
 	if l.logLvl.Lvl >= ll.InfoLvl && len(args) > 0 {
-		l.encoder.Log(l, ll.InfoLvlName, l.checkCustomOutput(s.StdOutput), args...)
+		l.encoder.Log(l, ll.InfoLvlName, l.output(os.Stdout), args...)
 	}
 }
 
 // Warn logs a warning-level message if the logger's log level allows it.
 func (l *Logger) Warn(args ...any) {
 	if l.logLvl.Lvl >= ll.WarnLvl && len(args) > 0 {
-		l.encoder.Log(l, ll.WarnLvlName, l.checkCustomOutput(s.StdOutput), args...)
+		l.encoder.Log(l, ll.WarnLvlName, l.output(os.Stdout), args...)
 	}
 }
 
 // Error logs an error-level message if the logger's log level allows it.
 func (l *Logger) Error(args ...any) {
 	if l.logLvl.Lvl >= ll.ErrorLvl && len(args) > 0 && !l.areAllNil(args...) {
-		l.encoder.Log(l, ll.ErrorLvlName, l.checkCustomOutput(s.StdErrOutput), args...)
+		l.encoder.Log(l, ll.ErrorLvlName, l.output(os.Stderr), args...)
 	}
 }
 
@@ -59,7 +59,7 @@ func (l *Logger) Error(args ...any) {
 // otherwise the method does nothing.
 func (l *Logger) FatalError(args ...any) {
 	if len(args) > 0 && !l.areAllNil(args...) {
-		l.encoder.Log(l, ll.FatalErrorLvlName, l.checkCustomOutput(s.StdErrOutput), args...)
+		l.encoder.Log(l, ll.FatalErrorLvlName, l.output(os.Stderr), args...)
 		_ = l.Flush()
 		os.Exit(1)
 	}
@@ -321,15 +321,14 @@ func (l *Logger) areAllNil(args ...any) bool {
 	return true
 }
 
-// checkCustomOutput returns CustomOutput if a custom output (file, io.Writer or the buffer) is set,
-// otherwise returns the provided outType.
-// It must stay consistent with GetOutput, which is what the printer ends up writing to.
-func (l *Logger) checkCustomOutput(outType s.OutputType) s.OutputType {
-	if l.out != nil || l.bufOut != nil {
-		return s.CustomOutput
+// output returns the configured output (file, io.Writer or the buffer) if any is set.
+// Otherwise it returns the provided w.
+func (l *Logger) output(w io.Writer) io.Writer {
+	if out := l.GetOutput(); out != nil {
+		return out
 	}
 
-	return outType
+	return w
 }
 
 // reportError prints an internal logger error to stderr, the same way the printer does for a failed write.

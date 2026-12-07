@@ -229,8 +229,11 @@ func (l *Logger) GetOutput() io.Writer {
 // method that also tracks the *os.File so it can be closed through CloseLogFile).
 // If the given writer is nil, a warning is logged and the method does nothing.
 //
-// The writer must be safe for concurrent use when the logger is shared across goroutines
-// (an *os.File is), unless buffering is enabled: the buffer serializes every write.
+// Concurrency: to keep logging fast the logger does not lock around the write, so logging from
+// several goroutines is only as safe as the writer itself.
+// Common destinations such as os.Stdout, os.Stderr, any *os.File and net.Conn are safe.
+// In-memory writers such as bytes.Buffer or strings.Builder are not.
+// For a writer that is not safe, either enable buffering (the buffer serializes every write) or protect the writer with your own mutex.
 func (l *Logger) SetOutput(w io.Writer) *Logger {
 	if w == nil {
 		l.Warn("the given output writer is nil, skipping logs redirection")

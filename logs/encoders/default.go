@@ -2,6 +2,7 @@ package encoders
 
 import (
 	"bytes"
+	"io"
 
 	"github.com/Pho3b/tiny-logger/internal/services"
 	c "github.com/Pho3b/tiny-logger/logs/colors"
@@ -13,14 +14,14 @@ type DefaultEncoder struct {
 	*baseEncoder
 }
 
-// Log formats and prints a Log message to the given output type.
+// Log formats and prints a Log message to the given writer.
 func (d *DefaultEncoder) Log(
 	logger s.LoggerConfigsInterface,
 	logLvlName ll.LogLvlName,
-	outType s.OutputType,
+	out io.Writer,
 	args ...any,
 ) {
-	d.log(d, logger, logLvlName, outType, args...)
+	d.log(d, logger, logLvlName, out, args...)
 }
 
 // Color formats and prints a colored Log message using the specified color.

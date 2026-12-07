@@ -28,7 +28,7 @@ func TestYAMLEncoder_LogDebug(t *testing.T) {
 	loggerConfig := &test.LoggerConfigMock{DateEnabled: true, TimeEnabled: true, ColorsEnabled: true, ShowLogLevel: true}
 
 	output := test.CaptureOutput(func() {
-		encoder.Log(loggerConfig, ll.DebugLvlName, shared.StdOutput, "Test debug message")
+		encoder.Log(loggerConfig, ll.DebugLvlName, os.Stdout, "Test debug message")
 	})
 
 	entry := decodeYamlLogEntry(t, output)
@@ -41,7 +41,7 @@ func TestYAMLEncoder_LogInfo(t *testing.T) {
 	loggerConfig := &test.LoggerConfigMock{DateEnabled: true, TimeEnabled: true, ColorsEnabled: true, ShowLogLevel: true}
 
 	output := test.CaptureOutput(func() {
-		encoder.Log(loggerConfig, ll.InfoLvlName, shared.StdOutput, "Test info message")
+		encoder.Log(loggerConfig, ll.InfoLvlName, os.Stdout, "Test info message")
 	})
 
 	entry := decodeYamlLogEntry(t, output)
@@ -54,7 +54,7 @@ func TestYAMLEncoder_LogInfoWithExtras(t *testing.T) {
 	loggerConfig := &test.LoggerConfigMock{DateEnabled: true, TimeEnabled: true, ColorsEnabled: true, ShowLogLevel: true}
 
 	output := test.CaptureOutput(func() {
-		encoder.Log(loggerConfig, ll.InfoLvlName, shared.StdOutput, "Test info message")
+		encoder.Log(loggerConfig, ll.InfoLvlName, os.Stdout, "Test info message")
 	})
 
 	entry := decodeYamlLogEntry(t, output)
@@ -63,7 +63,7 @@ func TestYAMLEncoder_LogInfoWithExtras(t *testing.T) {
 	assert.IsType(t, make(map[string]any), entry.Extras)
 
 	output = test.CaptureOutput(func() {
-		encoder.Log(loggerConfig, ll.InfoLvlName, shared.StdOutput, "Test info message with extras", "Location", "Italy", "Weather", "sunny", "Mood")
+		encoder.Log(loggerConfig, ll.InfoLvlName, os.Stdout, "Test info message with extras", "Location", "Italy", "Weather", "sunny", "Mood")
 	})
 
 	entry = decodeYamlLogEntry(t, output)
@@ -79,7 +79,7 @@ func TestYAMLEncoder_LogWarn(t *testing.T) {
 	loggerConfig := &test.LoggerConfigMock{DateEnabled: true, TimeEnabled: true, ColorsEnabled: true, ShowLogLevel: true}
 
 	output := test.CaptureOutput(func() {
-		encoder.Log(loggerConfig, ll.WarnLvlName, shared.StdOutput, "Test warning message")
+		encoder.Log(loggerConfig, ll.WarnLvlName, os.Stdout, "Test warning message")
 	})
 
 	entry := decodeYamlLogEntry(t, output)
@@ -92,7 +92,7 @@ func TestYAMLEncoder_LogError(t *testing.T) {
 	loggerConfig := &test.LoggerConfigMock{DateEnabled: true, TimeEnabled: true, ColorsEnabled: true, ShowLogLevel: true}
 
 	output := test.CaptureErrorOutput(func() {
-		encoder.Log(loggerConfig, ll.ErrorLvlName, shared.StdErrOutput, "Test error message")
+		encoder.Log(loggerConfig, ll.ErrorLvlName, os.Stderr, "Test error message")
 	})
 
 	entry := decodeYamlLogEntry(t, output)
@@ -105,7 +105,7 @@ func TestYAMLEncoder_LogFatalError(t *testing.T) {
 	loggerConfig := &test.LoggerConfigMock{DateEnabled: true, TimeEnabled: true, ColorsEnabled: true, ShowLogLevel: true}
 
 	if os.Getenv("BE_CRASHER") == "1" {
-		encoder.Log(loggerConfig, ll.FatalErrorLvlName, shared.StdErrOutput, "Test fatal error message")
+		encoder.Log(loggerConfig, ll.FatalErrorLvlName, os.Stderr, "Test fatal error message")
 		return
 	}
 
@@ -120,7 +120,7 @@ func TestYAMLEncoder_DateTime(t *testing.T) {
 	encoder := NewYAMLEncoder(services.NewPrinter(), services.NewYamlMarshaler(), services.GetDateTimePrinter())
 	loggerConfig := &test.LoggerConfigMock{TimeEnabled: true, ColorsEnabled: true, ShowLogLevel: true}
 	output := test.CaptureOutput(func() {
-		encoder.Log(loggerConfig, ll.WarnLvlName, shared.StdOutput, "Test msg")
+		encoder.Log(loggerConfig, ll.WarnLvlName, os.Stdout, "Test msg")
 	})
 
 	entry := decodeYamlLogEntry(t, output)
@@ -131,7 +131,7 @@ func TestYAMLEncoder_DateTime(t *testing.T) {
 
 	loggerConfig = &test.LoggerConfigMock{DateEnabled: true, ColorsEnabled: true, ShowLogLevel: true}
 	output = test.CaptureOutput(func() {
-		encoder.Log(loggerConfig, ll.WarnLvlName, shared.StdOutput, "Test msg")
+		encoder.Log(loggerConfig, ll.WarnLvlName, os.Stdout, "Test msg")
 	})
 
 	entry = decodeYamlLogEntry(t, output)
@@ -142,7 +142,7 @@ func TestYAMLEncoder_DateTime(t *testing.T) {
 
 	loggerConfig = &test.LoggerConfigMock{DateEnabled: true, TimeEnabled: true, ColorsEnabled: true, ShowLogLevel: true}
 	output = test.CaptureOutput(func() {
-		encoder.Log(loggerConfig, ll.WarnLvlName, shared.StdOutput, "Test msg")
+		encoder.Log(loggerConfig, ll.WarnLvlName, os.Stdout, "Test msg")
 	})
 
 	entry = decodeYamlLogEntry(t, output)
@@ -157,7 +157,7 @@ func TestYAMLEncoder_ExtraMessages(t *testing.T) {
 	lConfig := &test.LoggerConfigMock{DateEnabled: false, TimeEnabled: false, ColorsEnabled: false, ShowLogLevel: false}
 
 	output := test.CaptureOutput(func() {
-		yamlEncoder.Log(lConfig, ll.InfoLvlName, shared.StdOutput, "test", "user", "alice", "ip", "192.168.1.1")
+		yamlEncoder.Log(lConfig, ll.InfoLvlName, os.Stdout, "test", "user", "alice", "ip", "192.168.1.1")
 	})
 	entry := decodeYamlLogEntry(t, output)
 	assert.NotNil(t, entry)
@@ -165,14 +165,14 @@ func TestYAMLEncoder_ExtraMessages(t *testing.T) {
 	assert.Len(t, entry.Extras, 2)
 
 	output = test.CaptureOutput(func() {
-		yamlEncoder.Log(lConfig, ll.InfoLvlName, shared.StdOutput, "test", "user", "alice", "ip")
+		yamlEncoder.Log(lConfig, ll.InfoLvlName, os.Stdout, "test", "user", "alice", "ip")
 	})
 	entry = decodeYamlLogEntry(t, output)
 	assert.Nil(t, entry.Extras["ip"])
 	assert.Len(t, entry.Extras, 2)
 
 	output = test.CaptureOutput(func() {
-		yamlEncoder.Log(lConfig, ll.InfoLvlName, shared.StdOutput, "test", "user", "alice", "ip", "192.168.1.1", "city", "paris", "pass")
+		yamlEncoder.Log(lConfig, ll.InfoLvlName, os.Stdout, "test", "user", "alice", "ip", "192.168.1.1", "city", "paris", "pass")
 	})
 	entry = decodeYamlLogEntry(t, output)
 	assert.Len(t, entry.Extras, 4)
@@ -187,7 +187,7 @@ func TestYAMLEncoder_ShowLogLevelLt(t *testing.T) {
 	loggerConfig := &test.LoggerConfigMock{DateEnabled: true, TimeEnabled: true, ColorsEnabled: true, ShowLogLevel: true}
 
 	output := test.CaptureOutput(func() {
-		encoder.Log(loggerConfig, ll.DebugLvlName, shared.StdOutput, "Test debug message")
+		encoder.Log(loggerConfig, ll.DebugLvlName, os.Stdout, "Test debug message")
 	})
 
 	entry := decodeYamlLogEntry(t, output)
@@ -197,7 +197,7 @@ func TestYAMLEncoder_ShowLogLevelLt(t *testing.T) {
 	loggerConfig = &test.LoggerConfigMock{DateEnabled: true, TimeEnabled: true, ColorsEnabled: true, ShowLogLevel: false}
 
 	output = test.CaptureOutput(func() {
-		encoder.Log(loggerConfig, ll.DebugLvlName, shared.StdOutput, "Test debug message")
+		encoder.Log(loggerConfig, ll.DebugLvlName, os.Stdout, "Test debug message")
 	})
 
 	entry = decodeYamlLogEntry(t, output)
@@ -248,7 +248,7 @@ func TestYAMLEncoder_LogNoArgsDoesNotPanic(t *testing.T) {
 
 	output := test.CaptureOutput(func() {
 		assert.NotPanics(t, func() {
-			encoder.Log(lConfig, ll.InfoLvlName, shared.StdOutput)
+			encoder.Log(lConfig, ll.InfoLvlName, os.Stdout)
 		})
 	})
 
@@ -270,20 +270,20 @@ func TestYAMLEncoder_ValidYAMLOutput(t *testing.T) {
 
 	yamlMsg = test.CaptureOutput(
 		func() {
-			yamlEncoder.Log(lConfig, ll.DebugLvlName, shared.StdOutput, testLog, "id", 3)
+			yamlEncoder.Log(lConfig, ll.DebugLvlName, os.Stdout, testLog, "id", 3)
 		},
 	)
 	assert.NoError(t, yaml.Unmarshal([]byte(yamlMsg), &shared.YamlLog{}))
 
 	yamlMsg = test.CaptureOutput(
 		func() {
-			yamlEncoder.Log(lConfig, ll.DebugLvlName, shared.StdOutput, testLog, "id", 3, 34, []string{"test", "test2"})
+			yamlEncoder.Log(lConfig, ll.DebugLvlName, os.Stdout, testLog, "id", 3, 34, []string{"test", "test2"})
 		},
 	)
 	assert.NoError(t, yaml.Unmarshal([]byte(yamlMsg), &shared.YamlLog{}))
 
 	yamlMsg = test.CaptureOutput(func() {
-		yamlEncoder.Log(lConfig, ll.DebugLvlName, shared.StdOutput, testLog, "id", 3, 34, []string{"test", "test2"}, []string{"k", "k2"}, 2.3, 'f', 'A')
+		yamlEncoder.Log(lConfig, ll.DebugLvlName, os.Stdout, testLog, "id", 3, 34, []string{"test", "test2"}, []string{"k", "k2"}, 2.3, 'f', 'A')
 	})
 	assert.NoError(t, yaml.Unmarshal([]byte(yamlMsg), &shared.YamlLog{}))
 

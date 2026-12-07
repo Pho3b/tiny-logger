@@ -2,6 +2,7 @@ package encoders
 
 import (
 	"bytes"
+	"io"
 
 	"github.com/Pho3b/tiny-logger/internal/services"
 	c "github.com/Pho3b/tiny-logger/logs/colors"
@@ -14,14 +15,14 @@ type YAMLEncoder struct {
 	yamlMarshaler services.YamlMarshaler
 }
 
-// Log formats and prints a log message to the given output type.
+// Log formats and prints a log message to the given writer.
 func (y *YAMLEncoder) Log(
 	logger s.LoggerConfigsInterface,
 	logLvlName ll.LogLvlName,
-	outType s.OutputType,
+	out io.Writer,
 	args ...any,
 ) {
-	y.log(y, logger, logLvlName, outType, args...)
+	y.log(y, logger, logLvlName, out, args...)
 }
 
 // Color formats and prints a colored Log message using the specified color.

@@ -3,6 +3,8 @@ package encoders
 import (
 	"bytes"
 	"fmt"
+	"io"
+	"os"
 	"strconv"
 	"sync"
 
@@ -30,12 +32,12 @@ type baseEncoder struct {
 	DateTimePrinter *services.DateTimePrinter
 }
 
-// log composes a log line through enc and prints it to the given output type.
-func (b *baseEncoder) log(enc composer, logger s.LoggerConfigsInterface, lvl ll.LogLvlName, outType s.OutputType, args ...any) {
+// log composes a log line through enc and writes it to out.
+func (b *baseEncoder) log(enc composer, logger s.LoggerConfigsInterface, lvl ll.LogLvlName, out io.Writer, args ...any) {
 	buf := b.getBuffer()
 	enc.compose(buf, logger, lvl, logger.GetShowLogLevel(), logger.GetColorsEnabled(), args...)
 	buf.WriteByte('\n')
-	b.printer.PrintLog(outType, buf, logger.GetOutput())
+	b.printer.PrintLog(out, buf)
 	b.putBuffer(buf)
 }
 
@@ -50,7 +52,7 @@ func (b *baseEncoder) color(enc composer, logger s.LoggerConfigsInterface, color
 	enc.compose(buf, logger, ll.InfoLvlName, false, false, args...)
 	buf.WriteString(colors.Reset.String())
 	buf.WriteByte('\n')
-	b.printer.PrintLog(colorOutput(logger), buf, logger.GetOutput())
+	b.printer.PrintLog(colorOutput(logger), buf)
 	b.putBuffer(buf)
 }
 
@@ -171,14 +173,14 @@ func splitMsgAndExtras(cast func(any) string, args ...any) (string, []any) {
 	return cast(args[0]), args[1:]
 }
 
-// colorOutput returns the output type a Color log should be written to, honoring a configured
-// output (file or io.Writer) the same way the standard log methods do.
-func colorOutput(logger s.LoggerConfigsInterface) s.OutputType {
-	if logger.GetOutput() != nil {
-		return s.CustomOutput
+// colorOutput returns the writer a Color log should be written to: the configured output
+// (file or io.Writer) when there is one, the same way the standard log methods do, else os.Stdout.
+func colorOutput(logger s.LoggerConfigsInterface) io.Writer {
+	if out := logger.GetOutput(); out != nil {
+		return out
 	}
 
-	return s.StdOutput
+	return os.Stdout
 }
 
 // getBuffer returns a new bytes buffer from the pool.

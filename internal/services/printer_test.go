@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/Pho3b/tiny-logger/logs/log_level"
-	s "github.com/Pho3b/tiny-logger/shared"
 	"github.com/Pho3b/tiny-logger/test"
 
 	c "github.com/Pho3b/tiny-logger/logs/colors"
@@ -18,7 +17,7 @@ func TestPrinter_PrintLog_Stdout(t *testing.T) {
 	buf := bytes.NewBufferString("hello stdout")
 
 	output := test.CaptureOutput(func() {
-		p.PrintLog(s.StdOutput, buf, nil)
+		p.PrintLog(os.Stdout, buf)
 	})
 
 	assert.Equal(t, "hello stdout", output)
@@ -29,7 +28,7 @@ func TestPrinter_PrintLog_Stderr(t *testing.T) {
 	buf := bytes.NewBufferString("hello stderr")
 
 	output := test.CaptureErrorOutput(func() {
-		p.PrintLog(s.StdErrOutput, buf, nil)
+		p.PrintLog(os.Stderr, buf)
 	})
 
 	assert.Equal(t, "hello stderr", output)
@@ -44,7 +43,7 @@ func TestPrinter_PrintLog_CustomOutput_WritesToFile(t *testing.T) {
 	defer os.Remove(tmpFile.Name())
 	defer tmpFile.Close()
 
-	p.PrintLog(s.CustomOutput, buf, tmpFile)
+	p.PrintLog(tmpFile, buf)
 
 	content, err := os.ReadFile(tmpFile.Name())
 	assert.NoError(t, err)
@@ -56,7 +55,7 @@ func TestPrinter_PrintLog_CustomOutput_NilFile_WritesErrorToStderr(t *testing.T)
 	buf := bytes.NewBufferString("ignored")
 
 	output := test.CaptureErrorOutput(func() {
-		p.PrintLog(s.CustomOutput, buf, nil)
+		p.PrintLog(nil, buf)
 	})
 
 	assert.Contains(t, output, "tiny-logger-err: given output is nil")
@@ -71,7 +70,7 @@ func TestPrinter_PrintLog_WriteError_LogsToStderr(t *testing.T) {
 	badFile := os.NewFile(^uintptr(0), "bad")
 
 	output := test.CaptureErrorOutput(func() {
-		p.PrintLog(s.CustomOutput, buf, badFile)
+		p.PrintLog(badFile, buf)
 	})
 
 	assert.Contains(t, output, "tiny-logger-err:")

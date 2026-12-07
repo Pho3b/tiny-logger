@@ -33,7 +33,10 @@ The library itself is dependency-free and compatible with **Go version 1.21.x** 
   concurrently. The cached date/time is kept up to date through atomic operations.
   NOTE: configuration setters (`SetEncoder`, `AddDateTime`, `SetLogFile`, ...) are not synchronized,
   so configure the logger before sharing it across goroutines rather than reconfiguring it while logging.
-- **Any output**: Logs go to stdout/stderr by default, or to any `*os.File` / `io.Writer` via `SetLogFile` / `SetOutput`.
+- **Any output**: Logs go to stdout/stderr by default, or to any `*os.File` / `io.Writer` via `SetLogFile` / `SetOutput`.  
+  NOTE: to stay fast the logger does not lock around the write, so concurrent logging is only as safe as the writer.
+  Common destinations (`os.Stdout`, `os.Stderr`, any `*os.File`, `net.Conn`) are safe. In-memory writers such as
+  `bytes.Buffer` are not, for those, enable buffering or guard the writer with your own mutex.
 - **Optional buffering**: `EnableBuffering(true)` batches log lines in memory and writes them with a single syscall,
   removing the per-line write that dominates logging cost (see the buffered benchmark below).
 - **Time-Optimized**: Efficient date/time formatting with minimal allocations.

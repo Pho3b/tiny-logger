@@ -26,7 +26,7 @@ func (p *Printer) PrintLog(outType s.OutputType, msgBuffer *bytes.Buffer, out io
 		_, err = os.Stderr.Write(msgBuffer.Bytes())
 	case s.CustomOutput:
 		if out == nil {
-			_, _ = os.Stderr.Write([]byte("tiny-logger-err: given output is nil"))
+			_, _ = os.Stderr.Write([]byte("tiny-logger-err: given output is nil\n"))
 			return
 		}
 

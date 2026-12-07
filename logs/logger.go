@@ -228,9 +228,16 @@ func (l *Logger) GetOutput() io.Writer {
 // SetOutput redirects all log levels to the given io.Writer (SetLogFile is a shorthand for this
 // method that also tracks the *os.File so it can be closed through CloseLogFile).
 // If the given writer is nil, a warning is logged and the method does nothing.
+//
+// The writer must be safe for concurrent use when the logger is shared across goroutines
+// (an *os.File is), unless buffering is enabled: the buffer serializes every write.
 func (l *Logger) SetOutput(w io.Writer) *Logger {
 	if w == nil {
 		l.Warn("the given output writer is nil, skipping logs redirection")
+		return l
+	}
+
+	if w == io.Writer(l.bufOut) { // the buffer returned by GetOutput: it is already the active output
 		return l
 	}
 
@@ -279,6 +286,7 @@ func (l *Logger) EnableBuffering(enable bool) *Logger {
 }
 
 // Flush writes any buffered log lines to the output. It is a no-op when buffering is disabled.
+// It is thread safe.
 func (l *Logger) Flush() error {
 	if l.bufOut == nil {
 		return nil

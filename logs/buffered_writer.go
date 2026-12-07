@@ -5,7 +5,7 @@ import (
 	"sync"
 )
 
-const defaultBufferSize = 64 * 1024 // 64Kb
+const defaultBufferSize = 64 * 1024 // 64KB
 
 // bufferedWriter accumulates writes in memory and forwards them to dst in large chunks.
 //
@@ -71,7 +71,7 @@ func (b *bufferedWriter) flush() error {
 // newBufferedWriter returns a new bufferedWriter that buffers writes to dst and uses a mutex so that
 // concurrent log writes neither interleave nor race on the underlying buffer.
 //
-// The bufferedWriter content bytes reach the destination (terminal, file ecc..) only when the buffer fills up or Flush is called.
+// The bufferedWriter content bytes reach the destination (terminal, file, etc.) only when the buffer fills up or Flush is called.
 func newBufferedWriter(dst io.Writer) *bufferedWriter {
 	return &bufferedWriter{dst: dst, buf: make([]byte, 0, defaultBufferSize)}
 }

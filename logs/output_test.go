@@ -360,3 +360,16 @@ func TestLogger_EnableBuffering_KeepsAnExplicitOutputWhenToggledOff(t *testing.T
 
 	assert.Same(t, &buf, logger.GetOutput())
 }
+
+// Regression: handing the buffer returned by GetOutput back to SetOutput used to make the buffer
+// its own destination, deadlocking the next Flush.
+func TestLogger_SetOutput_IgnoresItsOwnBuffer(t *testing.T) {
+	var buf bytes.Buffer
+	logger := NewLogger().SetOutput(&buf).EnableBuffering(true)
+
+	logger.SetOutput(logger.GetOutput())
+	logger.Info("still delivered")
+
+	assert.NoError(t, logger.Flush())
+	assert.Equal(t, "INFO: still delivered\n", buf.String())
+}

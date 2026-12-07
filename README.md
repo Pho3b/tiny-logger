@@ -1,4 +1,8 @@
-# Tiny Logger
+<p align="center">
+  <img src="assets/logo.png" alt="Tiny Logger" width="300">
+</p>
+
+## Overview
 
 A fast, lightweight, zero-dependency logging solution for Go applications that prioritizes performance and simplicity.  
 
@@ -26,7 +30,7 @@ The library itself is dependency-free and compatible with **Go version 1.21.x** 
   - Up to 5x faster YAML marshaling than `gopkg.in/yaml.v3`
 - **Color Support**: Built-in ANSI color support for terminal output.
 - **Concurrent logging**: A single configured logger can be shared across goroutines and used to log
-  concurrently. The cached date/time is kept up to date through atomic operations.     
+  concurrently. The cached date/time is kept up to date through atomic operations.
   NOTE: configuration setters (`SetEncoder`, `AddDateTime`, `SetLogFile`, ...) are not synchronized,
   so configure the logger before sharing it across goroutines rather than reconfiguring it while logging.
 - **Any output**: Logs go to stdout/stderr by default, or to any `*os.File` / `io.Writer` via `SetLogFile` / `SetOutput`.
@@ -77,11 +81,11 @@ logger := logs.NewLogger().SetOutput(&buf) // Every log level is now written to 
 logger.Info("captured")                     // buf: 'INFO: captured\n'
 
 /******************** Buffered output example ********************/
-// By far the most expensive step of logging is the write syscall issued for every log line.
 // Buffering accumulates lines in a 64KB in-memory buffer and writes them in a single syscall
-// when the buffer fills up or Flush() is called, making each log call 3x to 20x cheaper.
-// Trade-off: lines are not visible until flushed and are lost if the program crashes
-// before a flush, so always 'defer logger.Flush()'. FatalError and CloseLogFile flush automatically.
+// when the buffer fills up or Flush() is called, making each log call a lot cheaper.
+//
+// Trade-off: lines are not visible until flushed and are lost if the program crashes before a flush, 
+// so always 'defer logger.Flush()'. FatalError and CloseLogFile flush automatically.
 logger := logs.NewLogger().SetLogFile(file).EnableBuffering(true)
 defer logger.Flush()
 
@@ -104,7 +108,6 @@ logger.Debug("This is my Debug log", "Test arg") // stdout: [1690982143]: This i
     **NOTE:** These benchmarks intentionally log loosely-typed data across all four compared libraries.  
     As mentioned above, libraries like **zerolog** can achieve higher performance when logging strictly-defined data types.  
     However, since high-speed typed logging was not the primary goal of **tiny-logger**, I wanted to evaluate how it performs against industry-standard libraries when handling arbitrary data types.
-
 
     - **OS:** Linux
     - **Arch:** AMD64

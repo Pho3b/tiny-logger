@@ -109,7 +109,7 @@ func (b *baseEncoder) castAndConcatenateInto(buf *bytes.Buffer, args ...any) {
 		case error:
 			buf.WriteString(v.Error())
 		default:
-			buf.WriteString(fmt.Sprint(v))
+			fmt.Fprint(buf, v)
 		}
 	}
 }

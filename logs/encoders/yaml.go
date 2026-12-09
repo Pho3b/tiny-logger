@@ -39,11 +39,15 @@ func (y *YAMLEncoder) compose(
 	_ bool,
 	args ...any,
 ) {
+	var dateStr, timeStr, unixTs string
+
 	msg, extras := splitMsgAndExtras(y.castToString, args...)
 	buf.Grow((averageWordLen * len(extras)) + len(msg) + 60)
 
 	dateEnabled, timeEnabled := logger.GetDateTimeEnabled()
-	dateStr, timeStr, unixTs := y.DateTimePrinter.RetrieveDateTime(logger.GetDateTimeFormat(), dateEnabled, timeEnabled)
+	if dateEnabled || timeEnabled {
+		dateStr, timeStr, unixTs = y.DateTimePrinter.RetrieveDateTime(logger.GetDateTimeFormat(), dateEnabled, timeEnabled)
+	}
 
 	if !showLogLevel {
 		logLevel = ""

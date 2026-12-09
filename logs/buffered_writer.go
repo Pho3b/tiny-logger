@@ -2,44 +2,43 @@ package logs
 
 import (
 	"io"
+	"os"
 	"sync"
 )
 
 const defaultBufferSize = 64 * 1024 // 64KB
 
 // bufferedWriter accumulates writes in memory and forwards them to dst in large chunks.
-//
-// It is intentionally not a bufio.Writer: bufio keeps the first error it meets forever, so one failed
-// flush would silently drop every following log even after the destination had recovered, and it
-// fills the buffer to the last byte, cutting the record being written in two.
 type bufferedWriter struct {
 	mu  sync.Mutex
-	dst io.Writer
-	buf []byte // pending bytes, len(buf) <= cap(buf) == defaultBufferSize
+	dst io.Writer // nil means os.Stdout, resolved at write time so a later reassignment of it is followed
+	buf []byte
 }
 
-// Write buffers p. When p does not fit in the free space the pending data is flushed first, so every
-// write reaching the destination is made of whole records (unless a single record is larger than the buffer).
+// Write adds the given msg to the b.buf and returns the number of written byte.
+// When the msg does not fit in the free space the pending data is flushed first, so every
+// write reaching the destination is made of whole records.
 //
-// If that flush fails the error is returned and p is dropped, the pending data is kept and the flush
-// is retried by the next Write or Flush.
-func (b *bufferedWriter) Write(p []byte) (int, error) {
+// If that flush fails the pending data is kept and the flush is retried by the next Write or Flush.
+// msg is dropped, and the error returned, only when the failed flush did not free enough room for it.
+func (b *bufferedWriter) Write(msg []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 
-	if len(p) > cap(b.buf)-len(b.buf) {
-		if err := b.flush(); err != nil {
+	// If the message doesn't fit, flush to make room, and give up only if the flush fails and there is still no room.
+	if len(msg) > b.bufferFreeSpace() {
+		if err := b.flush(); err != nil && len(b.buf) > 0 && len(msg) > b.bufferFreeSpace() {
 			return 0, err
 		}
 	}
 
-	if len(p) > cap(b.buf) { // Bigger than the whole buffer: buffering it would only add a copy.
-		return b.dst.Write(p)
+	// Bigger than the whole buffer, buffering it would only add a copy.
+	if len(msg) > cap(b.buf) {
+		return b.target().Write(msg)
 	}
 
-	b.buf = append(b.buf, p...)
-
-	return len(p), nil
+	b.buf = append(b.buf, msg...)
+	return len(msg), nil
 }
 
 // Flush writes any buffered data to the destination. On failure the bytes not yet written are kept,
@@ -57,7 +56,7 @@ func (b *bufferedWriter) flush() error {
 		return nil
 	}
 
-	n, err := b.dst.Write(b.buf)
+	n, err := b.target().Write(b.buf)
 	if n < len(b.buf) && err == nil {
 		err = io.ErrShortWrite
 	}
@@ -68,15 +67,21 @@ func (b *bufferedWriter) flush() error {
 	return err
 }
 
-// newBufferedWriter returns a new bufferedWriter that buffers writes to dst and uses a mutex so that
-// concurrent log writes neither interleave nor race on the underlying buffer.
-//
-// The bufferedWriter content bytes reach the destination (terminal, file, etc.) only when the buffer fills up or Flush is called.
-func newBufferedWriter(dst io.Writer) *bufferedWriter {
-	return &bufferedWriter{dst: dst, buf: make([]byte, 0, defaultBufferSize)}
+// bufferFreeSpace returns the number of free bytes currently free in the bufferedWriter buffer.
+func (b *bufferedWriter) bufferFreeSpace() int {
+	return cap(b.buf) - len(b.buf)
 }
 
-// reset flushes the pending data to the current destination and then points the buffer to dst.
+// target returns the destination of the buffered data that is set to os.Stdout when the current dst is nil.
+func (b *bufferedWriter) target() io.Writer {
+	if b.dst == nil {
+		return os.Stdout
+	}
+
+	return b.dst
+}
+
+// reset flushes the pending data to the current destination and then points the buffer to dst(destination).
 // If the flush fails the data that could not be delivered is dropped, as it cannot follow the new
 // destination, and the flush error is returned.
 func (b *bufferedWriter) reset(dst io.Writer) error {
@@ -88,4 +93,12 @@ func (b *bufferedWriter) reset(dst io.Writer) error {
 	b.dst = dst
 
 	return err
+}
+
+// newBufferedWriter returns a new bufferedWriter that buffers writes to dst and uses a mutex so that
+// concurrent log writes neither interleave nor race on the underlying buffer.
+//
+// The bufferedWriter content bytes reach the destination (terminal, file, etc.) only when the buffer fills up or Flush is called.
+func newBufferedWriter(dst io.Writer) *bufferedWriter {
+	return &bufferedWriter{dst: dst, buf: make([]byte, 0, defaultBufferSize)}
 }

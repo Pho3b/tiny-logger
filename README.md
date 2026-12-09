@@ -89,6 +89,7 @@ logger.Info("captured")                     // buf: 'INFO: captured\n'
 //
 // Trade-off: lines are not visible until flushed and are lost if the program crashes before a flush, 
 // so always 'defer logger.Flush()'. FatalError and CloseLogFile flush automatically.
+// Without an explicit output only the stdout levels are buffered, errors still go straight to stderr.
 logger := logs.NewLogger().SetLogFile(file).EnableBuffering(true)
 defer logger.Flush()
 

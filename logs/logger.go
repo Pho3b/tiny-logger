@@ -51,7 +51,7 @@ func (l *Logger) Warn(args ...any) {
 // Error logs an error-level message if the logger's log level allows it.
 func (l *Logger) Error(args ...any) {
 	if l.logLvl.Lvl >= ll.ErrorLvl && len(args) > 0 && !l.areAllNil(args...) {
-		l.encoder.Log(l, ll.ErrorLvlName, l.output(os.Stderr), args...)
+		l.encoder.Log(l, ll.ErrorLvlName, l.errOutput(), args...)
 	}
 }
 
@@ -59,8 +59,12 @@ func (l *Logger) Error(args ...any) {
 // otherwise the method does nothing.
 func (l *Logger) FatalError(args ...any) {
 	if len(args) > 0 && !l.areAllNil(args...) {
-		l.encoder.Log(l, ll.FatalErrorLvlName, l.output(os.Stderr), args...)
-		_ = l.Flush()
+		l.encoder.Log(l, ll.FatalErrorLvlName, l.errOutput(), args...)
+
+		if err := l.Flush(); err != nil {
+			reportError(err)
+		}
+
 		os.Exit(1)
 	}
 }
@@ -216,7 +220,9 @@ func (l *Logger) CloseLogFile() error {
 }
 
 // GetOutput returns the writer every log level is currently redirected to, or nil when logs
-// go to stdout/stderr. When buffering is enabled the returned writer is the buffer itself.
+// go to stdout/stderr.
+// When buffering is enabled the returned writer is the buffer itself, if no output was set explicitly
+// that buffer only carries the stdout levels, errors still go to stderr.
 func (l *Logger) GetOutput() io.Writer {
 	if l.bufOut != nil {
 		return l.bufOut
@@ -240,7 +246,8 @@ func (l *Logger) SetOutput(w io.Writer) *Logger {
 		return l
 	}
 
-	if w == io.Writer(l.bufOut) { // the buffer returned by GetOutput: it is already the active output
+	// case in which the given writer is euqal to the already configured one
+	if w == io.Writer(l.bufOut) {
 		return l
 	}
 
@@ -257,14 +264,12 @@ func (l *Logger) SetOutput(w io.Writer) *Logger {
 
 // EnableBuffering enables or disables in-memory buffering of the log output.
 // When enabled, log lines are accumulated in a 64KB buffer and written to the output only when
-// the buffer is full or Flush is called: this removes one write syscall per log line, which is
-// by far the most expensive step of logging. Remember to call Flush (e.g. 'defer logger.Flush()')
-// before the program exits, otherwise the last buffered lines are lost.
-// Buffering applies to the output set through SetOutput/SetLogFile; if none is set, os.Stdout is
-// used and, while buffering is enabled, every log level (errors included) goes there.
-// Disabling buffering flushes the pending lines first (a failed flush is reported on stderr) and
-// restores the routing that was in place before: errors go to stderr again unless an output was
-// set explicitly.
+// the buffer is full or Flush is called.
+//
+// Remember to call Flush (e.g. 'defer logger.Flush()') before the program exits, otherwise the last buffered lines are lost.
+// Buffering applies to the output set through SetOutput/SetLogFile, every log level included.
+//
+// If none is set, only the levels going to stdout are buffered, Error and FatalError keep being written straight to stderr.
 func (l *Logger) EnableBuffering(enable bool) *Logger {
 	if !enable {
 		if err := l.Flush(); err != nil {
@@ -272,24 +277,21 @@ func (l *Logger) EnableBuffering(enable bool) *Logger {
 		}
 
 		l.bufOut = nil
-
 		return l
 	}
 
 	if l.bufOut == nil {
-		dst := l.out
-		if dst == nil {
-			dst = os.Stdout // l.out stays nil: it only holds an output chosen by the user
-		}
-
-		l.bufOut = newBufferedWriter(dst)
+		// A nil l.out (no output chosen by the user) makes the buffer write to os.Stdout.
+		l.bufOut = newBufferedWriter(l.out)
 	}
 
 	return l
 }
 
 // Flush writes any buffered log lines to the output. It is a no-op when buffering is disabled.
-// It is thread safe.
+// It can be called while other goroutines/thread are logging.
+// But, like every other method, it is not safe to call while the logger is being reconfigured (SetOutput,
+// SetLogFile, EnableBuffering, CloseLogFile) the dev must handle the reconfiguratoin thread safety.
 func (l *Logger) Flush() error {
 	if l.bufOut == nil {
 		return nil
@@ -310,6 +312,26 @@ func (l *Logger) SetDateTimeFormat(format s.DateTimeFormat) *Logger {
 	return l
 }
 
+// output returns the writer configured for the standard output level if any.
+// Otherwise it returns the provided w.
+func (l *Logger) output(w io.Writer) io.Writer {
+	if customOut := l.GetOutput(); customOut != nil {
+		return customOut
+	}
+
+	return w
+}
+
+// errOutput returns the writer configured for the errors level if any.
+// Otherwise it returns the os.Stderr by default.
+func (l *Logger) errOutput() io.Writer {
+	if l.out == nil {
+		return os.Stderr
+	}
+
+	return l.output(os.Stderr)
+}
+
 // areAllNil returns true if all the given args are 'nil', false otherwise.
 func (l *Logger) areAllNil(args ...any) bool {
 	for _, arg := range args {
@@ -319,16 +341,6 @@ func (l *Logger) areAllNil(args ...any) bool {
 	}
 
 	return true
-}
-
-// output returns the configured output (file, io.Writer or the buffer) if any is set.
-// Otherwise it returns the provided w.
-func (l *Logger) output(w io.Writer) io.Writer {
-	if out := l.GetOutput(); out != nil {
-		return out
-	}
-
-	return w
 }
 
 // reportError prints an internal logger error to stderr, the same way the printer does for a failed write.

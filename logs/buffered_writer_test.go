@@ -130,6 +130,24 @@ func TestBufferedWriter_RecoversAfterAWriteError(t *testing.T) {
 		"lines held during the outage are delivered in order, followed by the new ones")
 }
 
+// Regression: the record that triggered a flush used to be dropped whenever that flush failed,
+// even when the flush was partial and had freed enough room for it.
+func TestBufferedWriter_KeepsTheRecordWhenAPartialFlushMadeRoom(t *testing.T) {
+	sink := &partialWriter{limit: 1000}
+	bw := newBufferedWriter(sink)
+
+	full := strings.Repeat("a", defaultBufferSize)
+	_, err := bw.Write([]byte(full))
+	assert.NoError(t, err)
+
+	n, err := bw.Write([]byte("fits-now\n")) // flush fails after 1000 bytes, which is room enough
+	assert.NoError(t, err)
+	assert.Equal(t, 9, n)
+
+	assert.NoError(t, bw.Flush())
+	assert.Equal(t, full+"fits-now\n", sink.got.String())
+}
+
 func TestBufferedWriter_PartialWriteKeepsTheUnwrittenTail(t *testing.T) {
 	sink := &partialWriter{limit: 10}
 	bw := newBufferedWriter(sink)

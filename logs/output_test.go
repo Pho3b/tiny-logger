@@ -84,11 +84,41 @@ func TestLogger_EnableBuffering_WithoutOutputUsesStdout(t *testing.T) {
 
 	stdout := test.CaptureOutput(func() {
 		logger.EnableBuffering(true)
-		logger.Error("buffered error")
+		logger.Info("buffered info")
 		assert.NoError(t, logger.Flush())
 	})
 
-	assert.Equal(t, "ERROR: buffered error\n", stdout)
+	assert.Equal(t, "INFO: buffered info\n", stdout)
+}
+
+// Regression: enabling buffering without an explicit output used to move the errors to stdout.
+func TestLogger_EnableBuffering_WithoutOutputKeepsErrorsOnStderr(t *testing.T) {
+	logger := NewLogger().EnableBuffering(true)
+
+	var stdout string
+	stderr := test.CaptureErrorOutput(func() {
+		stdout = test.CaptureOutput(func() {
+			logger.Info("to stdout")
+			logger.Error("to stderr")
+			assert.NoError(t, logger.Flush())
+		})
+	})
+
+	assert.Equal(t, "INFO: to stdout\n", stdout)
+	assert.Equal(t, "ERROR: to stderr\n", stderr)
+}
+
+// Regression: the buffer used to keep the os.Stdout it saw when buffering was enabled, so a later
+// reassignment of os.Stdout was ignored, unlike what the unbuffered path does.
+func TestLogger_EnableBuffering_FollowsStdoutReassignment(t *testing.T) {
+	logger := NewLogger().EnableBuffering(true) // enabled before os.Stdout is swapped
+
+	stdout := test.CaptureOutput(func() {
+		logger.Info("late stdout")
+		assert.NoError(t, logger.Flush())
+	})
+
+	assert.Equal(t, "INFO: late stdout\n", stdout)
 }
 
 func TestLogger_EnableBuffering_SetOutputRepointsBuffer(t *testing.T) {

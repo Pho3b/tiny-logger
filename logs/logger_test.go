@@ -529,3 +529,19 @@ func createMockOutFile(fileName string) *os.File {
 
 	return file
 }
+
+// Regression: the JSON and YAML encoders used to print the unix timestamp even when both date and
+// time were disabled.
+func TestLogger_UnixTimestamp_IsOmittedWhenDateTimeIsDisabled(t *testing.T) {
+	for _, encoder := range []shared.EncoderType{shared.JsonEncoderType, shared.YamlEncoderType} {
+		var buf bytes.Buffer
+		logger := NewLogger().SetEncoder(encoder).SetDateTimeFormat(shared.UnixTimestamp).SetOutput(&buf)
+
+		logger.Info("no timestamp")
+		assert.NotContains(t, buf.String(), "ts", "date and time are disabled")
+
+		buf.Reset()
+		logger.AddDateTime(true).Info("with timestamp")
+		assert.Contains(t, buf.String(), "ts")
+	}
+}
